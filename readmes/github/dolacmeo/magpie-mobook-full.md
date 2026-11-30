@@ -1,12 +1,20 @@
-# @magpie-community/opencode-mobook-auth
+# magpie-mobook-full
 
-**Version: 0.9.0**
+**Version: 0.9.1**
 
-MoBook / 书灵墨宝 (`mobook.me`) **subscription** provider for Magpie and OpenCode: sign in with a phone
-number and SMS code, with the whole site Cookie, or by importing the local desktop client's login state;
-chat through the account's own API key; list the models with their ink-drop multipliers; claim the daily
-check-in; drive the growth-plan task list; and use image generation, TTS and realtime ASR.
+> **Unreviewed build** — this package is not in the community `registry.json` and has not been reviewed
+> by the magpie-community maintainers; Magpie finds it through the GitHub topic `magpie-plugin` and
+> lists it as an unreviewed community plugin.
 
+MoBook / 书灵墨宝 (`mobook.me`) **subscription** provider for Magpie and OpenCode, and the **full variant**
+of the community package `@magpie-community/opencode-mobook-auth` (`mobook`): sign-in, chat, models, the
+usage card and the daily check-in are the same build. What it adds is **growth-plan task automation** — a
+background runner that joins and completes the growth-plan task list, and the `mobook_task_status`
+(read-only) and `mobook_tasks` (start the run) agent tools.
+
+> It claims provider id `mobook`, so do **not** install it together with the community package: two
+> plugins on the same provider id collide in Magpie. Use one of the two.
+>
 > Unofficial. Not affiliated with MoBook / 数传集团. It calls the same web APIs the site itself calls,
 > so a change on their side can break it.
 
@@ -21,12 +29,12 @@ check-in; drive the growth-plan task list; and use image generation, TTS and rea
 | Speech | `mobook-tts` (Doubao Seed-Audio 1.0) on `/v1/audio/speech`; `/v1/audio/transcriptions` through Tencent realtime ASR |
 | Usage card | ink-drop usage over non-expired batches with the nearest expiry, recharge/gift pools, recording minutes + points, activity-map streak + makeup cards |
 | Check-in | daily check-in; the activity map is checked first, so the punch-in conversation only runs when today is not active yet (can be switched off) |
-| Agent tools | `mobook_task_status` (read-only) and `mobook_tasks` (background runner, easiest-first, human-like waits, JSONL log) |
+| Agent tools **(full build only)** | `mobook_task_status` (read-only) and `mobook_tasks` (background runner, easiest-first, human-like waits, JSONL log) — the growth-plan task automation this variant adds |
 
 ## Install
 
 ```
-magpie plugin add github:dolacmeo/magpie-mobook
+magpie plugin add github:dolacmeo/magpie-mobook-full   # or: magpie plugin add C:\Projects\magpie-mobook-full
 magpie plugin on mobook
 ```
 
@@ -41,7 +49,7 @@ itself, so the native gateway, images, TTS and ASR work without the desktop clie
 | Whole Cookie (opens the sign-in page first) | no (pure reuse) | no |
 | Imported local client state | no (reuses the client's bot token) | no |
 
-The SMS code is requested in the **desktop app scope (appId 200)**, where MoBook's `/user/verifyConfig` reports `captchaEnable: false`; the web scope (40) is the one that turns the Aliyun slider on. If the server still asks for human verification, the plugin cannot show the slider — it then opens the sign-in page and asks for `_tk` / `_uid` instead (the Whole Cookie route; that route never needs a captcha).
+The SMS code is requested in the **web app scope only (appId 40)**, the same scope the sign-in page uses — this build does not switch scopes to dodge the check. When MoBook's `/user/verifyConfig` reports `captchaEnable: true`, the plugin cannot show the Aliyun slider: it opens https://mobook.me and tells the user to finish the slider there, then paste the **whole Cookie** (`_tk=…; _uid=…`) back (the Whole Cookie route; that route never needs a captcha).
 
 All three routes return the same oauth-shaped credential (`access` = `_tk`, `refresh` = `''`, `expires`,
 `accountId` = nickname, `uid`). The host keeps `accountId`/`uid` only for that shape, so two accounts stay
@@ -89,9 +97,8 @@ default 「墨宝」 (13).
 - Option `show_all_models` lists all 62 gateway ids; historical aliases (`-l3`, `-unsafe`, old versions)
   fall back to 262,144 / 131,072 because they publish no multiplier or window.
 - `mobook-image` is declared in `config.models` and `provider.models` with `modalities.output:["image"]`.
-  A stock magpie build lists it in the chat list as well; filing it only under Settings › Models ›
-  Images needs the host-side patch in `patches/draw_mobook.go`, which is not part of the installed
-  binary. Generation works either way.
+  A stock magpie build also lists it in the chat list; that is the host's behaviour — report it to magpie,
+  the package cannot separate it from its side. Generation works either way.
 - `mobook-tts` stays a chat model because `/v1/audio/speech` routes by model.
 - Both media models need the account API key; the plugin fetches it on first use.
 
@@ -143,9 +150,11 @@ Magpie exposes the tools as an MCP server at `http://127.0.0.1:3425/mcp/magpie/t
   before). When every task is claimed the runner writes `done.json`, so check-in skips it for the day.
 - Failures are not swallowed: when an action cannot send its message the error is thrown, and an expired
   sign-in aborts the whole run instead of replaying every action with a dead credential.
-- The runner is started **outside the plugin host's process job** (a WMI-created hidden `wscript` →
-  `.cmd` chain), so it keeps running when magpie recycles or closes the host; the credential travels in
-  a per-run file that the runner deletes as soon as it has read it.
+- The runner runs **inside the plugin host** as a normal child process (`node task-runner.mjs <log>
+  <heartbeat> --stdin`, not detached, no launcher scripts), so it stops when the host exits or is
+  recycled — an accepted trade-off for this private build. The credential reaches it over **stdin as
+  JSON** only: no `.cmd`/`.vbs`/`.ps1` files, no per-run credential file, no environment variable and
+  nothing on the command line.
 
 13 tasks across 9 rule types (12 / 13 / 14 / 15 / 17 / 18 / 19 / 22 / 23) can be automated. 小程序端墨宝对话
 (16) needs WeChat and 审校批注送墨滴 (20) needs a human review pass; they are excluded from `任务 x/y`
@@ -195,12 +204,18 @@ and from `done.json`, so a day with only them left counts as done.
 ## Tests
 
 ```
-node --test index.test.mjs task-runner.test.mjs   # 119 tests (95 + 24 for the task runner)
+bun test   # 119 tests (96 + 23 for the task runner)
 ```
 
 ## 中文
 
-书灵墨宝（MoBook，`mobook.me`）的 Magpie / OpenCode **订阅**插件，面向出版编辑场景的 AI 平台。
+> **未审核构建**：本包不在社区 `registry.json` 里，也没有经过 magpie-community 维护者审核；magpie 靠 GitHub 主题 `magpie-plugin` 找到它，会显示为「未审核」的社区插件。
+
+书灵墨宝（MoBook，`mobook.me`）的 Magpie / OpenCode **订阅**插件，社区插件 `@magpie-community/opencode-mobook-auth`（`mobook`）的**完整版**：登录、对话、模型、用量卡、每日签到与社区版同一份实现；多出来的是**成长计划任务自动化**——后台 runner 自动领取并完成任务清单，另带 `mobook_task_status`（只读）和 `mobook_tasks`（开始执行）两个智能体工具。
+
+> provider id 仍是 `mobook`，**不要**和社区版同时安装（同一个 provider id 在 magpie 里会撞车），二选一。
+>
+> 非官方项目，与墨宝 / 数传集团无关；调用的是网站自己的接口，对方改版就可能失效。
 
 ### 功能总览
 
@@ -213,12 +228,12 @@ node --test index.test.mjs task-runner.test.mjs   # 119 tests (95 + 24 for the t
 | 语音 | `mobook-tts`（Doubao Seed-Audio 1.0）走 `/v1/audio/speech`；转写走腾讯实时 ASR |
 | 用量卡 | 未过期额度的墨滴用量 + 最近到期、充值/礼包合并行、录音时长与积分、活跃地图 |
 | 签到 | 每日签到；先查活跃地图，今天还没活跃才发打卡对话（可关） |
-| 智能体工具 | `mobook_task_status`（只读）、`mobook_tasks`（后台跑、从易到难、拟人等待、JSONL 日志） |
+| 智能体工具（仅完整版） | `mobook_task_status`（只读）、`mobook_tasks`（后台跑、从易到难、拟人等待、JSONL 日志）——完整版多出来的成长计划任务自动化 |
 
 ### 安装
 
 ```
-magpie plugin add github:dolacmeo/magpie-mobook
+magpie plugin add github:dolacmeo/magpie-mobook-full   # 或本机路径：magpie plugin add C:\Projects\magpie-mobook-full
 magpie plugin on mobook
 ```
 
@@ -233,7 +248,7 @@ magpie plugin on mobook
 | 粘贴 Cookie（会先打开登录页） | 否（纯复用） | 否 |
 | 导入本机客户端登录态 | 否（复用客户端 botToken） | 否 |
 
-发短信验证码走的是**桌面端作用域（appId 200）**：墨宝的 `/user/verifyConfig` 在这个作用域返回 `captchaEnable: false`，而网页作用域（40）才会打开阿里云滑块。如果服务端仍然要求人机验证：插件是纯 Node 环境弹不出滑块，会直接打开登录页，改问你要 `_tk` / `_uid`（即「粘贴 Cookie」方式）；Cookie 方式永远不需要验证码。
+发短信验证码只走**网页作用域（appId 40）**，与网页登录页完全同一条路——这个构建不会切到别的作用域去躲人机验证。当墨宝的 `/user/verifyConfig` 返回 `captchaEnable: true` 时：插件是纯 Node 环境弹不出阿里云滑块，会打开 https://mobook.me 让你在那里完成滑块，然后把**整段 Cookie**（`_tk=…; _uid=…`）粘回来（即「粘贴 Cookie」方式）；Cookie 方式永远不需要验证码。
 
 三种方式都返回 oauth 形状的凭据（`access` = `_tk`、`refresh` = `''`、`expires`、`accountId` = 昵称、
 `uid`）：宿主只对这个形状保留账号身份，两个账号能分开（`mobook` + `mobook#…`），后台续期也生效。
@@ -270,8 +285,7 @@ magpie plugin on mobook
 - 选项 `show_all_models` 打开后列出网关全部 62 个 id；历史别名（`-l3`、`-unsafe`、旧版本号）没有公开倍率，
   上下文按 262,144 / 131,072 兜底。
 - `mobook-image` 在 `config.models` 与 `provider.models` 里都声明，带 `modalities.output:["image"]`。
-  原版 magpie 里它也会出现在对话模型列表；要让它只进「设置 › 模型 › 图像模型」，需要宿主侧补丁
-  `patches/draw_mobook.go`，而当前安装的 `magpie.exe` 没有这个补丁。补没补都不影响画图。
+  原版 magpie 里它也会出现在对话模型列表；这是宿主行为，请到 magpie 那边反馈，插件侧无法只靠配置分开。画图不受影响。
 - `mobook-tts` 仍是对话模型，因为 `/v1/audio/speech` 按模型路由。
 - 两个媒体模型都需要账号 API Key；插件会在首次用到时自动补取。
 
@@ -311,8 +325,7 @@ magpie 把插件工具挂到内置 MCP 服务器 `http://127.0.0.1:3425/mcp/magp
 - 日志在 `<magpie 配置>/mobook-tasks/<uid>/latest.jsonl`（上一次留 `previous.jsonl`）；全部领完后写 `done.json`，
   当天签到就不再起任务线程。
 - 失败不吞：动作发消息失败会抛出来；登录态失效时整轮立即中止，不再拿过期凭据把每个动作都跑一遍。
-- runner 在**插件宿主的进程 Job 之外**启动（WMI 创建隐藏的 `wscript` → `.cmd`），宿主被回收/重启时它继续跑；
-  凭据走 per-run 文件，runner 读到就删。
+- runner 在**插件宿主内**作为普通子进程启动（`node task-runner.mjs <log> <heartbeat> --stdin`，不 detached、不写任何启动器脚本），宿主退出或被回收时它一起停——这是这个构建明确接受的取舍。凭据只经 **stdin 的 JSON** 交过去：没有 `.cmd`/`.vbs`/`.ps1`、没有 per-run 凭据文件、不走环境变量，也不上命令行。
 
 可自动化的共 13 项任务、9 种规则类型（12 / 13 / 14 / 15 / 17 / 18 / 19 / 22 / 23）。小程序端对话（16）与
 审校批注（20）是人工任务：不计入 `任务 x/y`、不写进 `done.json`，只剩它们时即视为今天完成。
@@ -357,5 +370,5 @@ magpie 把插件工具挂到内置 MCP 服务器 `http://127.0.0.1:3425/mcp/magp
 ### 测试
 
 ```
-node --test index.test.mjs task-runner.test.mjs   # 119 个用例（95 + 24），约 2 秒
+bun test   # 119 个用例（96 + 23），约 2 秒
 ```
