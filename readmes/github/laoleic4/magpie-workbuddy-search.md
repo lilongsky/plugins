@@ -4,7 +4,9 @@
 接入 [Magpie](https://usemagpie.ai) 的网页搜索列表。
 
 装上之后，Magpie 的 `web_search` 就能用 WorkBuddy 账号的积分做多步联网检索，
-不需要任何 API Key。
+不需要任何 API Key；同一个插件还导出一个 `workbuddy_search` 工具（OpenCode
+tool hook），agent 可以直接调用。插件因此在 Magpie 里归为「工具（Tools）」，
+搜索网页与工具调用共用同一套凭据和搜索逻辑。
 
 本插件是 [`dsh-workbuddy-websearch`](https://github.com/arnen7000/DSH-Workbuddy-WebSearch)
 （MIT，作者 XingLang 与 WorkBuddy）的 Magpie 移植版：
@@ -54,9 +56,10 @@ magpie plugin add <本插件目录的绝对路径>
 
 验证过什么（本机，`magpie 0.1.4916` + 它自带的 `Bun 1.4.5`）：
 
-- `tests/load.mjs`：按 host.js 的加载契约调用插件，确认只导出一个函数、
-  返回 `search.workbuddy`、`keyOptional: true`；
-- `tests/smoke.mjs`：真实跑一次 `agentic_search`，7–13 秒返回综述 + 来源页。
+- `tests/load.mjs`：按 host.js 的加载契约调用插件，确认导出一个函数、
+  返回 `search.workbuddy` 与 `tool.workbuddy_search`、`keyOptional: true`；
+- `tests/smoke.mjs`：真实跑一次 `agentic_search`，7–13 秒返回综述 + 来源页；
+- 工具通道：真实调用 `tool.workbuddy_search.execute`，18 秒返回综述 + 来源。
 
 若 Magpie 的插件命令不能装本地目录，可以手动放：
 
@@ -77,6 +80,17 @@ Magpie 的 Agent 调用 `web_search` 时会走它。结果是一组页面：
 | 其余页 | 综述里解析出的来源链接（`title` / `url`） |
 
 `count` 控制**来源页**的条数（默认跟随宿主，通常 6）；综述页不计入其中。
+
+### 作为工具（Tools）
+
+插件同时实现了 OpenCode 的 `tool` hook，因此 Magpie 的插件页会把它归为
+**工具（Tools）**，并把 `workbuddy_search` 挂到 Magpie 自己的 MCP 工具服务
+`/mcp/magpie/tools`。给 agent 打开后（设置 › 插件 › 提供给 agent，或
+资料库 › MCP 里勾选），agent 就能直接调用：
+
+- 工具名：`workbuddy_search`（MCP 全名 `<插件短名>_workbuddy_search`）
+- 参数：`query`（必填，问题或关键词）、`count`（可选，来源条数，默认 6）
+- 返回：`综述全文 + 来源列表`（markdown 文本）
 
 ### 命令行试一下
 
@@ -141,7 +155,7 @@ magpie plugin options magpie-workbuddy-search '{"region":"cn"}'
 
 | | dsh-workbuddy-websearch | 本插件 |
 |---|---|---|
-| 宿主 | DeepSeek Harness（`ctx.web`） | Magpie（`search` hook） |
+| 宿主 | DeepSeek Harness（`ctx.web`） | Magpie（`search` + `tool` hook） |
 | 凭据 | 桌面端登录态 | 优先 Magpie 账号，回退桌面端 |
 | 结果 | `{content, sources, truncated}` | `[{title, url, text, age}]`（综述 + 来源页） |
 | Key | 无 | 无（`keyOptional: true`） |
@@ -150,7 +164,7 @@ magpie plugin options magpie-workbuddy-search '{"region":"cn"}'
 
 ```
 magpie-workbuddy-search/
-├── index.mjs          Magpie search hook 适配层
+├── index.mjs          Magpie search + tool hook 适配层
 ├── lib/               dsh-workbuddy-websearch v0.3.7 的原样副本
 │   ├── index.js
 │   ├── credentials.mjs
