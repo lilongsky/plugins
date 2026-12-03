@@ -21,22 +21,35 @@
 
 ### 2. 安装插件
 
-**图形界面：** 打开 Magpie，进入 **Plugins → Discover**，在安装输入框中填写以下 GitHub 规格：
-
-```text
-github:scstc/magpie-bocloud-auth
-```
-
-点击安装。成功后可在 **Plugins → Installed** 查看插件。如果发现页尚未刷新，仍然可以直接使用上述 GitHub 规格安装。
-
-**命令行：** 以下命令可在 Windows PowerShell、macOS Terminal 或 Linux shell 中使用（需要 `magpie` 已在 PATH 中）：
+**命令行（推荐）：** 以下命令可在 Windows PowerShell、macOS Terminal 或 Linux shell 中使用（需要 `magpie` 已在 PATH 中）：
 
 ```sh
-magpie plugin add github:scstc/magpie-bocloud-auth
+magpie plugin add magpie-bocloud-auth
 magpie plugin list
 ```
 
-如果此前已安装本地开发目录，请保留当前使用的账号和路由配置，并避免同时启用两个提供 `bocloud-plugin` 的插件。可在 Installed 页面停用本地开发插件后安装 GitHub 版；确认新版本正常再移除本地插件。
+插件已发布至 [npm](https://www.npmjs.com/package/magpie-bocloud-auth)，上述命令会安装 npm 的 `latest` 版本。
+
+**图形界面：** 打开 Magpie，进入 **Plugins → Discover**，在安装输入框中填写：
+
+```text
+magpie-bocloud-auth
+```
+
+点击安装。成功后可在 **Plugins → Installed** 查看插件。
+
+**备用 GitHub 安装方式：** 若 npm 下载暂时不可用，可从 GitHub 安装：
+
+```sh
+magpie plugin add github:scstc/magpie-bocloud-auth
+```
+
+如果此前已安装 GitHub 版，可切换至 npm 版，避免同时安装两个提供 `bocloud-plugin` 的插件。以下切换已在 Windows Magpie `0.1.5328` 验证，原登录状态保留：
+
+```sh
+magpie plugin rm github:scstc/magpie-bocloud-auth
+magpie plugin add magpie-bocloud-auth
+```
 
 ### 3. 登录 BoCloud
 
@@ -63,7 +76,7 @@ bocloud-plugin/BoCloud-2.0
 
 ### 5. 更新与停用
 
-插件随 GitHub 默认分支更新，可在 **Plugins → Installed** 中检查更新。终端中 `magpie plugin update` 会检查全部已安装插件。
+推荐安装的 npm 版随 npm `latest` 更新；GitHub 版随默认分支更新。可在 **Plugins → Installed** 中检查更新。终端中 `magpie plugin update` 会检查全部已安装插件。
 
 如果暂时不使用插件，可在 Installed 页面停用它；正式移除前，先将依赖 `bocloud-plugin/…` 的 Agent 或路由组切换到其他模型。
 
@@ -71,7 +84,7 @@ bocloud-plugin/BoCloud-2.0
 
 | 现象 | 检查方式 |
 | --- | --- |
-| 搜索不到插件 | 在 Discover 的安装框直接输入 `github:scstc/magpie-bocloud-auth` |
+| 搜索不到插件 | 在 Discover 安装框直接输入 `magpie-bocloud-auth`，或使用 GitHub 备用安装方式 |
 | 登录失败 | 检查 Key 是否有效、是否能访问 `https://bomate.cn/v1`，然后重试 |
 | 模型列表不全 | 以账号的模型列表权限为准；刷新供应商模型 |
 | 存在两个 BoCloud | 原自定义供应商为 `bocloud`，插件为 `bocloud-plugin`，可独立使用 |

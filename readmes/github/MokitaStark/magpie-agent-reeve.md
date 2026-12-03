@@ -23,22 +23,24 @@ magpie-agent-reeve/
 
 ### 1. 添加插件到 Magpie
 
-**方式一（推荐）：通过 CLI 从 GitHub 直接安装**
+**方式一（推荐）：通过 Magpie CLI 安装官方社区包**
 
 ```bash
-magpie plugin add github:MokitaStark/magpie-agent-reeve
+magpie plugin add @magpie-community/agent-reeve
 ```
 
-**方式二：从本地目录安装（开发调试）**
+**方式二：通过 Magpie 桌面应用安装**
+
+打开 Magpie 应用 → **插件 → 发现 → Agent**，找到 **Reeve**（`@magpie-community/agent-reeve`）一键安装。
+
+**方式三：本地开发调试**
 
 ```bash
 git clone https://github.com/MokitaStark/magpie-agent-reeve.git
 magpie plugin add ./magpie-agent-reeve
 ```
 
-**方式三：通过 Magpie 桌面应用添加**
-
-打开 Magpie 应用 → **设置 → 插件**，输入 `github:MokitaStark/magpie-agent-reeve` 或添加本地文件夹。
+> **注意**：请勿同时安装 `@magpie-community/agent-reeve` 与本仓库本地/GitHub 版本（两者共用同一 Agent ID `reeve`，重复安装会导致冲突）。
 
 ### 2. 初始化 Reeve 本地配置
 
@@ -55,7 +57,7 @@ Reeve 在启动初始化模型服务时，会自动创建 `~/.config/reeve/` 目
 
 ### 1. 本地配置文件协议（`~/.config/reeve/models.json`）
 
-本插件复用了 Reeve 自身的通用本地模型配置文件 `~/.config/reeve/models.json`（可通过环境变量 `REEVE_MODELS_CONFIG` 覆盖路径）：
+本插件跨平台统一使用 `~/.config/reeve/models.json` 与 Reeve 协同（与 Reeve 应用数据目录解耦，卸载或重装应用不会丢失外部网关配置；亦可通过环境变量 `REEVE_MODELS_CONFIG` 覆盖路径）：
 
 - **Reeve → 本地配置文件**：
   - Reeve 初始化（`NewModels`）以及保存/删除全局模型、修改默认模型时，会自动将非敏感的全局模型列表（标记 `"source": "reeve"`）和 `defaultModel` 同步写入 `~/.config/reeve/models.json`；
@@ -77,7 +79,7 @@ Reeve 解析会话模型时按以下顺序生效：
 ### 3. 请求识别与计费换算
 
 - **网关识别**：Magpie 为 Reeve 分配专属 `gateway.key`；同时 Reeve 后台发往 OpenAI 兼容与 Anthropic 接口的请求均附带 `User-Agent: reeve/0.2.0`，配合插件的 `ua: ["reeve"]` 实现双重识别。
-- **限额与价格换算**：`connect()` 会将模型的 `context` 与 `output` 规范化至 Reeve 允许的区间（`contextWindow ∈ [2048, 4000000]`、`maxOutputTokens < contextWindow`），并将 Magpie 返回的每 token 美元单价自动乘以 `1,000,000` 换算为 Reeve 的每百万 token 美元价格（`inputPrice` / `outputPrice`）。
+- **限额与价格换算**：`connect()` 会将模型的 `context` 与 `output` 规范化至 Reeve 允许的区间（`contextWindow ∈ [2048, 4000000]`，默认 `256000`；`maxOutputTokens ∈ [1, 1000000]`，默认 `128000` 且 `< contextWindow`），并将 Magpie 返回的每 token 美元单价自动乘以 `1,000,000` 换算为 Reeve 的每百万 token 美元价格（`inputPrice` / `outputPrice` / `cacheReadPrice` / `cacheWritePrice`）。
 - **只读保护**：由外部网关同步的模型在 Reeve 中带有 `gateway:` ID 前缀与 `"vendor": "gateway"`，禁止在 Reeve 内直接删除（需在 Magpie 中切换或关闭连接）。
 
 ---
@@ -88,6 +90,7 @@ Reeve 解析会话模型时按以下顺序生效：
 
 ```json
 {
+  "version": 1,
   "defaultModel": "anthropic/claude-sonnet-4-6",
   "gateway": {
     "baseUrl": "http://127.0.0.1:3425/v1",
@@ -112,7 +115,9 @@ Reeve 解析会话模型时按以下顺序生效：
       "contextWindow": 200000,
       "maxOutputTokens": 16384,
       "inputPrice": 3,
-      "outputPrice": 15
+      "outputPrice": 15,
+      "cacheReadPrice": 0.3,
+      "cacheWritePrice": 3.75
     }
   }
 }

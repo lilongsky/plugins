@@ -1,6 +1,6 @@
 # 腾讯云 Lighthouse AI · magpie / OpenCode 供应商插件
 
-> `0.2.0` · provider id 固定为 **`lighthouse`**
+> `0.2.1` · provider id 固定为 **`lighthouse`**
 >
 > 本文档只描述**当前代码**的行为。版本变更历史见 [`CHANGELOG.md`](./CHANGELOG.md)。
 
@@ -57,15 +57,15 @@
 <!-- BEGIN GENERATED:model-table 由 scripts/check.mjs 生成，勿手改 -->
 | 上游 model | 展示名 | 思考 | 上下文 |
 |---|---|---|---|
-| `TokenHub/deepseek-v4-pro` | Deepseek-V4-Pro | ✓ | `128000` |
-| `TokenHub/deepseek-v4-flash` | DeepSeek-V4-Flash | — | `128000` |
-| `TokenHub/deepseek-v4.1-flash` | DeepSeek-V4.1-Flash | — | `128000` |
-| `TokenHub/glm-5.3` | GLM-5.3 | ✓ | `200000` |
-| `TokenHub/glm-5.3-flash` | GLM-5.3-Flash | — | `200000` |
-| `TokenHub/glm-5.2` | GLM-5.2 | — | `200000` |
-| `TokenHub/kimi-k3` | Kimi-K3 | — | `256000` |
-| `Hunyuan3/hy3` | Hy3 | ✓ | `256000` |
-| `Hunyuan3/hy4-preview` | Hy4-preview | ✓ | `256000` |
+| `TokenHub/deepseek-v4-pro` | Deepseek-V4-Pro Free | ✓ | `128000` |
+| `TokenHub/deepseek-v4-flash` | DeepSeek-V4-Flash Free | — | `128000` |
+| `TokenHub/deepseek-v4.1-flash` | DeepSeek-V4.1-Flash Free | — | `128000` |
+| `TokenHub/glm-5.3` | GLM-5.3 Free | ✓ | `200000` |
+| `TokenHub/glm-5.3-flash` | GLM-5.3-Flash Free | — | `200000` |
+| `TokenHub/glm-5.2` | GLM-5.2 Free | — | `200000` |
+| `TokenHub/kimi-k3` | Kimi-K3 Free | — | `256000` |
+| `Hunyuan3/hy3` | Hy3 Free | ✓ | `256000` |
+| `Hunyuan3/hy4-preview` | Hy4-preview Free | ✓ | `256000` |
 <!-- END GENERATED:model-table -->
 
 - 表里 9 个 id 与 `src/context.mjs` 的 `modelSpecs()` 逐行一致，`scripts/check.mjs` 会比。
@@ -112,7 +112,7 @@ magpie provider test lighthouse          # 出字验证
 
 - 卡片上的账号名取 `accountId`（`Lighthouse AI·…`），去重靠 `uid`（`lighthouse:uin:<uin>`，
   与 orcaterm 版本的 `uin:<uin>` 前缀不同 —— 两个插件同时装时是两张独立的卡片，不互相覆盖）；
-- 额度显示来自 `hunyuan_ai` 那一条 `usageStats`，单位是「次」；
+- 额度卡片显示「免费 · 10 次/分钟」（静态文本，不查上游 —— 原因见 CHANGELOG 0.4.5 / 0.2.1 / 0.1.1）；
 - 凭据过期由 `auth.refresh` 续期。**新链路**（`kind: "oauth"`）能自己续，旧链路
   （`kind: "cookie"`）续不了，只能重新登录。
 

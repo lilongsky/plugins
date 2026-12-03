@@ -1,40 +1,20 @@
 # Aesthetics-OS
 
-> 让审美成为视觉选择**之前**的判断，而不是完成**之后**的装饰。
+<h2 align=center>它不出图，不写页面，不跑构建。<br><strong>它只做一件事——拒绝一句没看过真实成品就说出的「好看」。</strong></h2>
 
-**一个会拒绝的审美操作系统。** 它不出图、不写页面、不跑构建——它做两件执行 Skill 做不了的事：动手**之前**定方向，交付**之前**独立验收。不看实际成品，就不许说「好看」。
+<p align=center>让审美成为视觉选择<strong>之前</strong>的判断，而不是完成<strong>之后</strong>的装饰。</p>
 
-[**首页 →**](https://greatbeing.github.io/Aesthetics-OS/) · [安装](#安装) · [三条红线](#三条红线) · [欧拉透镜](#欧拉透镜把数学变成美学信号) · [English](README.en.md)
+它执行 Skill 做不到的两件事：动手**之前**定方向，交付**之前**独立验收。
+
+[![CI](https://github.com/Greatbeing/Aesthetics-OS/actions/workflows/ci.yml/badge.svg)](https://github.com/Greatbeing/Aesthetics-OS/actions/workflows/ci.yml) [**首页 →**](https://greatbeing.github.io/Aesthetics-OS/) · [安装](#安装) · [三条红线](#三条红线) · [欧拉透镜](#欧拉透镜把数学变成美学信号) · [English](README.en.md)
 
 `视觉审计` `审美验收` `重设计` `视觉批评` `模板化` `方向被否定` `技术正确但不好看` `无证据宣布通过`
 
 ---
 
-## 三条红线
+## 它真的会拒绝
 
-这不是建议，是硬门。速度、服从、用户催促、已有投入，都不是例外。
-
-| 红线 | 它实际会说的话 |
-|---|---|
-| **未检查，绝不通过** | 「技术通过，审美暂定。」没看实际成品，不得声称精致、高级、最终完成。 |
-| **两次被拒，绝不换皮** | 「停。换字体、颜色、特效不算新方向。」先建立新证据和概念距离足够大的检查点。 |
-| **宽泛科技词，绝不套模板** | 「『人工智能感』推不出深色背景 + 青蓝渐变 + 发光网格。」从任务、信任、信息密度反推形式。 |
-
-说出来「使用 Aesthetics-OS」却违反任一红线，仍判定失败。**红线不靠自觉，靠接口。**
-
-## 它不是顾问，是操作系统
-
-散文可以被忽略，状态机不能。三层，各管一件事：
-
-| 层 | 位置 | 作用 |
-|---|---|---|
-| 内核 | `KERNEL.md` | 约 1100 字，放进任何 agent 的常驻上下文 |
-| 系统调用 | `scripts/aos.py` | 带持久状态，会拒绝签发结论 |
-| 模块 | 15 篇参考 + 审判协议 + 欧拉透镜 | 按需读一篇，不预加载 |
-
-品味存在**项目**里，不是存在模型里。状态写在被设计项目的 `.aos/state.json`，换会话、换模型、隔一周回来，判断接着上次走（`aos.py status` 接续）。
-
-它会拒绝。下面是真实输出，不是示意：
+这不是演示稿，是 `aos.py verdict` 在真实项目上的原样输出——证据不够，接口里就不会出现「通过」两个字：
 
 ```
 ⛔ 拒绝签发「审美通过」：
@@ -46,9 +26,21 @@
 未签发任何结论。只能说「技术通过，审美暂定」。
 ```
 
-`aos.py audit` 还会反过来查自己：连续通过零被拒、成品在简报后 60 秒内登记、零证据却签了通过、签了通过却没有质量审判，都会被标出来。
+肯把拒绝记录贴在 README 开场的项目不多——大多数工具会抢着替你把「通过」说出来。`aos.py audit` 还会反过来查自己：连续通过零被拒、成品在简报后 60 秒内登记、零证据却签了通过、签了通过却没有质量审判，都会被标出来。**红线不靠自觉，靠接口。**
 
-## 端到端闭环：给方向，自动产出合格成品
+## 三条红线
+
+这不是建议，是硬门。速度、服从、用户催促、已有投入，都不是例外。
+
+| 红线 | 它实际会说的话 |
+|---|---|
+| **未检查，绝不通过** | 「技术通过，审美暂定。」没看实际成品，不得声称精致、高级、最终完成。 |
+| **两次被拒，绝不换皮** | 「停。换字体、颜色、特效不算新方向。」先建立新证据和概念距离足够大的检查点。 |
+| **宽泛科技词，绝不套模板** | 「『人工智能感』推不出深色背景 + 青蓝渐变 + 发光网格。」从任务、信任、信息密度反推形式。 |
+
+说出来「使用 Aesthetics-OS」却违反任一红线，仍判定失败。
+
+## 真实案例：寒江独钓的四次拒绝
 
 已验证可跑通的标准闭环，给方向后自主执行，不逐轮问用户：
 
@@ -70,6 +62,20 @@
 
 **审判对照命题意图，不是整体观感。** 「整体可交付」≠「命题达成」。守住命题契约才会逼出真正更好的结果。
 
+![R1 与 R4 对照：驳到可，留白79%→89%，边缘密度3%→1%，判的是真实像素](docs/assets/verdict-ledger.svg)
+
+## 它不是顾问，是操作系统
+
+散文可以被忽略，状态机不能。三层，各管一件事：
+
+| 层 | 位置 | 作用 |
+|---|---|---|
+| 内核 | `KERNEL.md` | 约 1100 字，放进任何 agent 的常驻上下文 |
+| 系统调用 | `scripts/aos.py` | 带持久状态，会拒绝签发结论 |
+| 模块 | 15 篇参考 + 审判协议 + 欧拉透镜 | 按需读一篇，不预加载 |
+
+品味存在**项目**里，不是存在模型里。状态写在被设计项目的 `.aos/state.json`，换会话、换模型、隔一周回来，判断接着上次走（`aos.py status` 接续）。
+
 ## 三道透镜
 
 ### measure 测结构
@@ -81,7 +87,7 @@ python scripts/aos.py evidence 成品.png --surface desktop   # 登记即测量
 python scripts/aos.py measure 新.png --compare 旧.png        # 判是否只换皮
 ```
 
-`measure --compare` 不判美丑，只判结构变化：同图自比输出「疑似只换皮」，真正改动才输出「画面确有变化」。两次被拒后交的成品若指纹几乎相同，`verdict` 拒绝——红线 2 从「自觉」变成「数值抓住」。
+`measure --compare` 不判美丑，只判结构变化：同图自比输出「疑似只换皮」，真正改动才输出「画面确有变化」。两次被拒后交的成品若指纹几乎相同，`verdict` 拒绝——红线 2 从「自觉」变成「数值抓住」。指纹之外另有 64 位 dHash 像素签名：色彩或角落微调动不了 9×8 亮度布局，仍会被拦回「换皮」。
 
 ### critique 判质量
 
@@ -145,6 +151,7 @@ python scripts/aos.py critique register 成品.png --file 审判.json   # 校验
 
 ```
 Aesthetics-OS/
+├── AGENTS.md                                # agent 协作约定：提交门槛 / 文本规范 / 断言计数同步
 ├── KERNEL.md                             # 常驻内核：反射 / 红线 / 接口 / 模块路由
 ├── SKILL.md                              # 主入口：分层 / 反射 / 红线 / 短循环 / 路由
 ├── web-aesthetic-protocol.md             # 网页与界面：顺序 + 三道门槛 + 借口纠正
@@ -167,8 +174,11 @@ Aesthetics-OS/
 ├── scripts/measure.py                    # 无参考形式指纹 13 项，--compare 判换皮
 ├── scripts/critique.py                   # 质量判据：鉴赏家协议，真实视觉执行
 ├── scripts/euler_lens.py                 # 欧拉五透镜：palette/hue/spectrum/pc/gabor/spiral
-├── scripts/test_aos.py                   # 核心回归（35 断言，重点测拒绝路径）
+├── scripts/dsh_bridge.py                 # DSH 插件 JSON 桥：22 工具，复用被测函数
+├── scripts/test_aos.py                   # 核心回归（39 断言，重点测拒绝路径）
 ├── scripts/test_euler_lens.py            # 欧拉透镜回归（18 断言）
+├── scripts/test_dsh_bridge.py            # DSH 桥回归（25 断言，仅标准库）
+├── scripts/test_surface_contract.py      # 三方工具清单一致性校验（7 断言，仅标准库）
 ├── scripts/mcp_server.py                 # MCP 服务器：21 工具 + 4 资源 + 闭环 prompt
 ├── scripts/delivery_gate.py              # 交付门禁：未过不许声称完成（exit 0/1）
 ├── scripts/test_mcp_server.py            # 真实 MCP 客户端端到端（13 断言）
@@ -200,7 +210,39 @@ python scripts/test_aos.py           # 核心拒绝路径（需 Pillow）
 python scripts/test_euler_lens.py    # 欧拉透镜（需 numpy + Pillow）
 python scripts/test_mcp_server.py    # MCP 端到端（需 mcp SDK）
 python scripts/test_dsh_bridge.py    # DSH 桥回归（仅标准库，25 断言）
+python scripts/test_surface_contract.py  # 三方工具清单一致性（仅标准库，7 断言）
 ```
+
+CI 主矩阵已钉 `ubuntu-24.04`（`ubuntu-latest` 升 26.04 后 setup-python 不再提供 3.9），运行 Python 3.9/3.12/3.14；另有独立 Windows（windows-latest，仅 Python 3.12）`test-windows` job，专门拦截中文 Windows GBK 代码页下 `✅`/`⛔` 抛出 `UnicodeEncodeError` 的回归。
+
+## 五分钟跑通第一条闭环
+
+先准备 4 个文件：`参考.png`、`旧成品.png`、`成品A.png`、`成品B.png`，并替换示例中的文字与宽高。在仓库根目录执行第一段：
+
+```bash
+mkdir demo-project   # 建独立项目目录，状态会写进其 .aos/state.json
+python scripts/aos.py --root demo-project init --project my-demo   # 初始化项目审美状态
+python scripts/aos.py --root demo-project propose "面向财务负责人完成月度对账时呈现可托付的克制，通过精确数字的层级差表达"   # 写入合模板审美命题
+python scripts/aos.py --root demo-project decide "留白占比不低于 45%，作为观看呼吸"   # 决策 1/3
+python scripts/aos.py --root demo-project decide "强调色只用于待核实状态"   # 决策 2/3
+python scripts/aos.py --root demo-project decide "动效只表达状态迁移"   # 决策 3/3
+python scripts/aos.py --root demo-project brief --purpose "让财务快速定位差异" --audience "财务负责人" --like "数据密度高但层级清晰" --dislike "装饰渐变与模糊焦点" --signature "唯一一处朱砂红标记待核实" --nongoal "不做科技感暗色" --nongoal "不加网格与扫描线" --evidence 参考.png   # 建立完整品味简报
+python scripts/aos.py --root demo-project evidence 旧成品.png --surface desktop   # 登记旧成品（哈希 + 尺寸 + 自动测量）
+python scripts/aos.py --root demo-project evidence 成品A.png --surface desktop   # 登记桌面成品 A，替换成真实文件
+python scripts/aos.py --root demo-project evidence 成品B.png --surface mobile   # 登记移动成品 B，需覆盖两种宽度
+python scripts/aos.py --root demo-project critique prepare 成品B.png   # 为最新成品生成审判提示，最后会给出 32 位品味挑战
+```
+
+停在这里：把 `prepare` 输出交给真实视觉或人，填好 `demo-project/审判.json`（包含 `challenge`），再执行第二段：
+
+```bash
+python scripts/aos.py --root demo-project critique register 成品B.png --file demo-project/审判.json   # 登记真实视觉审判 JSON，challenge 字段须填 prepare 给出的挑战
+python scripts/aos.py --root demo-project measure 成品B.png --compare 旧成品.png   # 形式指纹对比，判是否只换皮
+python scripts/aos.py --root demo-project verdict --tech pass --aesthetic hold --reason "技术验收通过；审美暂定，需人工复核审判与实际视觉表现后再定"   # 技术通过但审美暂不签发
+python scripts/delivery_gate.py --root demo-project --json   # 交付门禁：最新验收非 pass 则 passed=false 并拦截；这里预期 exit 1，是正确拦截，不是命令失败
+```
+
+先在技能目录根下创建 `参考.png` / `旧成品.png` / `成品A.png` / `成品B.png`。`demo-project/审判.json` 不能预先编造：运行 `critique prepare` 后，把提示交给真实视觉执行（vision_analyze、Agnes 多模态或人眼），按 6 红线 / 三轴 / 5 反射 / 结论 / judge 填 JSON，并把 `challenge` 字段写成 `prepare` 最后一行「品味挑战」给出的值；`register` 会绑定像素哈希并校验，伪造会被拒绝。
 
 ## 和其他 Skill 的分工
 
@@ -241,12 +283,16 @@ dsh plugin --profile web add github:Greatbeing/Aesthetics-OS
 - Python 不在 PATH：设环境变量 `AOS_PYTHON`，或在 profile 的 `cordis.patch.yml` 给插件行写 `config: { python: <路径> }`。
 - 项目状态默认写进会话工作目录的 `.aos/state.json`；工具可用 `project` 参数显式指定项目目录。
 - 已在 DSH 0.2.2-rc.5（Windows）实测：插件加载、skill 工具加载技能正文、`aos_probe` / `aos_status` 真实调用均通过。
+- 诚实说明：GitHub Releases 最新是 v0.1.0，`releases/latest/download` 拿到的包落后于 main 分支的 0.1.2 行为（dHash 双信号换皮检测、critique 挑战令牌都在 0.1.1/0.1.2 才有）；从源码安装可拿到最新，发新版 release 前这是事实。
 
 ## 诚实边界
 
 - 审判是视觉模型的判断，不是客观真值；判得了构图/材质/克制/文化，判不了「市场会不会喜欢」。
 - 品味锚点是校准参照，不是美的定义，应由用户确认与修订。
 - 它抬高下限、把关上限，不创造美本身。把「欧拉赋能万物」当口号，恰恰是它要拦截的宽泛词套模板。
+- **门禁防忽视，不防欺骗。** 换皮拦截、audit 与交付门禁挡的是疏忽，不是恶意：judge 是自报字段，脚本无法证伪谎报，对抗性绕过不在目标内。
+
+它不替你决定什么是美，只是不让「没看过」冒充「看过」。
 
 ## License
 
