@@ -10,14 +10,16 @@ Configure [Hindsight](https://github.com/vectorize-io/hindsight) memory library'
 magpie plugin add github:tom-hanks/magpie-hindsight-config
 ```
 
-装完在 magpie 侧边栏的 Plugins 组里出现 **Hindsight 模型**。插件服务（`127.0.0.1:3489`）由 magpie 的宿主自动起停，不需要你自己跑任何命令。
+装完在 magpie 侧边栏的 Plugins 组里出现 **Hindsight 模型**，服务在 `127.0.0.1:3489`，由 magpie 宿主起停。
+
+改了代码之后：`git push` → `magpie plugin update magpie-hindsight-config` → `plugin off` / `plugin on`。
 
 ## What it does
 
 Reads and writes the `HINDSIGHT_API_LLM_LITELLMROUTER_CONFIG` line in `~/.hindsight/profiles/hermes.env`:
 
 - **主模型**：从 magpie 的 `/v1/models` 拉 132 个 id 供你选，写入 `default` 成员
-- **备份模型**：只读展示（主模型失败/冷却时由 litellm 自动降级到它）
+- **备份模型**：只读展示。主模型是 magpie 路由组时通常不需要单独备份，卡片会说明组内已兜底
 - **状态**：daemon 是否健康、PID、启动时间、配置文件 mtime
 - **漂移提示**：文件改了但 daemon 没重启时，顶部亮黄条
 - **应用并重启**：先备份 `hermes.env.bak-<时间>-plugin`，再写配置、`SIGTERM` daemon，轮询 `/health` 到恢复
