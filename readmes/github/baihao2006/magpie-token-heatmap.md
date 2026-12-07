@@ -70,6 +70,7 @@ node ./src/cli.mjs serve
 | `showSummary` | `true` | 显示摘要与精确提示 |
 | `showUpdated` | `true` | 显示更新时间 |
 | `showLegend` | `true` | 显示图例 |
+| `showTopModels` | `false` | 显示近 7 天 Top 3 模型与 Token 量 |
 | `forceOrphan` | `true` | 单 commit 孤儿分支 |
 | `timezone` | `"local"` | 时区 |
 | `port` | `37419` | 本地服务端口 |
