@@ -30,9 +30,9 @@
    - **本地 Dia 浏览器后台模式（推荐，免登录、抗 470）**：Magpie 里 Dia 的 API Key 直接填 `local`。
      需要本机装了 Dia 并保持一个窗口在后台（**不用切到前台、不抢焦点**）；macOS 需在
      「系统设置 → 隐私与安全性 → 辅助功能」里勾选承载 Magpie 的进程，Windows 无需额外授权。
-   - **直连（邮箱 SSO 登录 / 导入 Refresh Token）**：默认 `direct_transport=auto`，请求经后台 Chromium 发出
-     （抗 470），遇到 470 自动降级到本地模式。想强制走 Node 原生传输就设 `direct_transport=node`
-     （或环境变量 `DIA_TRANSPORT=node`）。
+   - **直连（邮箱 SSO 登录 / 导入 Refresh Token）**：默认「直连走 Chromium」开着，请求经后台 Chromium 发出（抗 470）。
+     两开关互相兜底：直连遇到 470 → 自动改走本地 Dia；本地 Dia 没开/没窗口/没授权 → 自动改走直连。
+     想强制 Node 原生传输请设 `DIA_TRANSPORT=node`。
 3. **开聊**：在任意接了 Magpie 的客户端里选 `dia/claude-opus-5-5` 等模型即可。
 
 ### 体检 / 排障

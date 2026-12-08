@@ -22,7 +22,8 @@ no install-time hook, so each install is one command; both are covered below.
   asks which project it belongs to, and choosing a project narrows the board.
 - **Magpie's own look.** The page follows the window's light/dark mode and
   accent colour: the launcher passes Magpie's theme tokens, and the page keeps
-  following live theme changes. UI text is set in Inter (OFL, bundled).
+  following live theme changes. UI text is set in Inter for Latin and
+  思源黑体 (Noto Sans SC) for Chinese, both bundled under the SIL OFL.
 - **A standalone web board** at `http://127.0.0.1:8787` for use outside Magpie.
 - **An MCP server over HTTP** at `http://127.0.0.1:3478/mcp` with nine tools:
   list/read/create projects, list/read/create/update/move/delete tasks, and
@@ -247,7 +248,7 @@ Optional intro notes stay above the first column.
 ## To Do
 
 ### Write the launch post
-- id: `t_d62a59a99b`
+- id: `TASK-1`
 - priority: high
 - created: 2026-12-08T05:36:07.859Z
 - updated: 2026-12-08T05:37:26.785Z
@@ -267,7 +268,9 @@ Short post for the changelog.
 Column headings are authoritative: `## To Do`, `## In Progress`, and
 `## Done` (aliases `Todo`, `Doing`, `WIP`, `Completed` are accepted). New tasks
 default to To Do. `id`, `created`, and `updated` are written automatically;
-`priority` is optional. Unknown metadata lines such as
+IDs are `TASK-1`, `TASK-2`, … and restart at 1 for every board; a board
+without TASK ids is renumbered on its next write. `priority` is optional.
+Unknown metadata lines such as
 `- estimate: 2d` are preserved.
 
 Comments are list items under `#### Comments`, with an ISO timestamp in bold
@@ -337,6 +340,8 @@ web UI, so both surfaces consume and produce identical files.
 
 MIT
 
-The page bundles [Inter](https://rsms.me/inter/) under the SIL Open Font
-License 1.1; the license text ships with it at
-`src/server/public/fonts/LICENSE.txt`.
+The page bundles [Inter](https://rsms.me/inter/) for Latin and
+[Noto Sans SC](https://fonts.google.com/noto/specimen/Noto+Sans+SC)
+(思源黑体, a GBK subset) for Chinese, both under the SIL Open Font License
+1.1. Their license texts ship at `src/server/public/fonts/LICENSE.txt` and
+`src/server/public/fonts/LICENSE-NotoSansSC.txt`.
