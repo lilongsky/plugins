@@ -40,11 +40,11 @@ no other kind of callback. The callback carries the account's Cloud-IDE-JWT,
 refresh token and account. Nothing needs pasting back.
 
 An account of one realm does not sign in to the other: trae.cn's accounts are
-not trae.ai's. Each realm also offers **Import … Credentials JSON** for an
-`agent2api-account` export: paste the JSON into the sign-in prompt. The import
-uses its `accessToken`, `pluginSecret.refreshToken`, client id, expiry and
-account identity; cached models and other plugin state are ignored. Choose the
-matching Trae realm for the account.
+not trae.ai's. Each realm also lets you import an `agent2api-account` export by
+choosing its JSON file in the provider's account import action. The import uses
+its `accessToken`, `pluginSecret.refreshToken`, client id, expiry and account
+identity; cached models and other plugin state are ignored. Choose the matching
+Trae realm for the account.
 
 At sign-in the plugin creates the account's device and names it to the
 authorization page: `device_id` and `machine_id` (32 hex). Every
