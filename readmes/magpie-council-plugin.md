@@ -13,7 +13,7 @@
     <a href="PUBLISHING.md">Publishing</a>
   </p>
   <p>
-    <img src="https://img.shields.io/badge/version-0.2.27-3b5fe0?style=flat-square" alt="Version 0.2.27">
+    <img src="https://img.shields.io/badge/version-0.2.28-3b5fe0?style=flat-square" alt="Version 0.2.28">
     <img src="https://img.shields.io/badge/Go-1.26%2B%20·%20Zero%20CGO-00ADD8?style=flat-square" alt="Go Zero CGO">
     <img src="https://img.shields.io/badge/Magpie-%3E%3D0.1.1340-6366f1?style=flat-square" alt="Magpie >=0.1.1340">
     <img src="https://img.shields.io/badge/license-MIT-10b981?style=flat-square" alt="MIT License">
@@ -22,7 +22,11 @@
 
 ---
 
-Convene 3 to 12 models already configured in your local **Magpie** gateway to independently analyze hard bugs, architecture trade-offs, security audits, or product roadmaps — then cross-examine each other anonymously, score peers with Borda ranking, and synthesize an actionable verdict. Every claim carries verbatim evidence with round provenance; a human can adopt, revise, or hold it, and that decision ships with the transcript, offline report, and CLI ledger.
+**[Check a sample decision](https://johnwangggg.github.io/magpie-council/demo/)** — no install, no account: follow a recommendation back to the seat and round that supports it, then edit the transcript and watch the audit notice.
+
+---
+
+Use models already configured in your local **Magpie** gateway to review a decision. A council defaults to three seats; given additional rounds, seats can cross-examine one another anonymously before a judge synthesizes the verdict. Use `--seats 1` with one selected model for a second opinion without peer review. A seat is a role, not necessarily a distinct model. The ledger links claims to transcript quotes and rounds, and records a human's decision to adopt, revise, or hold.
 
 Every request goes strictly through your local Magpie gateway (`http://127.0.0.1:3425` or discovered `MAGPIE_ADDR`), so your existing accounts, quota pacing, routing groups, failover, and usage ledger work out of the box with zero extra API keys.
 
@@ -115,14 +119,17 @@ go build -o /usr/local/bin/magpie-council ./cmd/magpie-council
 
 ### 2. Connect to Magpie MCP Router + Skill (Recommended for Agents)
 
-**Fast path (any MCP client, no Magpie Library):**
+**Fast path (any MCP client, no Magpie Library):** Choose one command and paste the generated JSON into your MCP client.
 
 ```sh
-npx skills add JohnWangggg/magpie-council --skill magpie-council   # workflow skill
-magpie-council mcp-config                                         # paste into your MCP client
+# If the CLI is on PATH:
+magpie-council mcp-config
+
+# With Node.js/npm, no installed CLI required:
+npx -y magpie-council mcp-config --npx
 ```
 
-Use `magpie-council mcp-config --npx` when the binary is not on `PATH`.
+The npx-based config uses the current published package; pin its package version if you need reproducible installs. To run a debate, Magpie's gateway must be running with at least one available model. The [workflow skill](skills/magpie-council/SKILL.md) is optional.
 
 Inside Magpie, register `magpie-council` once in its Library so every agent behind Magpie (**OMP, Claude Code, Codex, Devin, Cursor, Antigravity…**) can convene debates natively:
 
@@ -247,7 +254,7 @@ magpie-council audit <session_id> --require-signed-approvals \
 magpie-council prune --status failed
 magpie-council prune --status failed --older-than 48h --force
 
-# Read-only diagnosis: ports, daemon identity, token, orphans
+# Read-only diagnosis: ports, daemon identity, token, interrupted runs, orphan directories
 magpie-council doctor            # add --json to paste into an issue
 
 # Clean up directories a crashed run left behind (no session.json)
@@ -288,6 +295,13 @@ magpie-council bundle verify receipt.zip \
   --html receipt.html   # standalone page: verdict, trust state, issues, fixes
 ```
 
+### Interrupted runs and orphan directories
+
+- The dashboard’s **Live** count and filter include only saved `running` sessions with a detected held run lock. **All** also shows interrupted and unconfirmed runs. An unlocked snapshot is shown as **Interrupted** only when its `updated_at` is more than 15 seconds old.
+- `doctor` does not create the data directory or change sessions. `sessions.running` still counts the saved status; `runner_active` and `interrupted` are subsets, not additional sessions. `orphans` counts directories at least an hour old with no `session.json` and no detected held lock. `prune --orphans` without `--force` only previews those directories; it does not target interrupted saved sessions.
+- **Resume (+1 round)** adds one round after the saved round records and then attempts a final verdict. It does not replay a partial round, run all originally planned rounds, or run the judge by itself. With no saved round records, continuation is unavailable.
+- These are point-in-time observations. Unix uses an advisory cross-process lock; on non-Unix platforms the existing lock is process-local, so `doctor` cannot see locks held by a separate process there.
+
 ## MCP Tools & Presets
 
 ### Tools Exposed by `magpie-council mcp`
@@ -319,8 +333,8 @@ are redacted before they reach the session log.
 
 - **Per-seat retry**: after a completed debate, retry exactly one absent or failed seat
   (`POST /api/sessions/{id}/retry`) instead of re-running the whole council.
-- **Cancellation**: stop a running debate from the dashboard or `POST /api/sessions/{id}/cancel`;
-  the session is persisted as failed with a cancellation reason.
+- **Cancellation**: stop a running debate from the dashboard or `POST /api/sessions/{id}/cancel`.
+  A cancelled run is saved as `cancelled` with its reason; a model timeout remains a failure.
 - **Degraded results are labeled**: verdicts record absent seats, judge fallback, local fallback,
   and whether the judge was itself a seat (`self_judged`), plus judge-only cost.
 - **Decision evidence ledger**: the judge marks each claim adopt / revise / needs-decision and
@@ -415,6 +429,7 @@ magpie-council/
 ```bash
 go vet ./...
 go test -race -count=3 ./...
+node --test internal/webui/dashboard.test.mjs
 go build -o ./bin/magpie-council ./cmd/magpie-council
 node --check magpie-plugin/index.mjs magpie-plugin/page/boot.js npm/bin/magpie-council.js
 ```
