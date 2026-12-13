@@ -66,6 +66,12 @@
 | ZCode 智谱 BigModel | 官方授权、多账号和固定设备绑定 | 官方活动发现、领取、余额与到期批次 |
 | Loomy（macOS） | 本人手机号短信验证，多账号保存 | 每日赠送池、余额和领取记录，不反复补充已消耗赠送池 |
 | Codex（macOS） | 官方授权、多账号保存和本机登录切换，保留原项目、对话与设置 | 不提供签到或积分 |
+| Cloudflare Workers AI | 使用 Account ID 和 API Token，核实 Workers Free 后开放模型 | 每日 Neurons 余额和重置时间，官方统计有延迟 |
+| 书生·端砚 | 使用端砚科研模型 API Key | 墨点余额请在端砚控制台查看 |
+
+Workers AI 支持 Llama 3.3 70B 文本和 Llama 4 Scout 图文输入。为目标账号单独创建 API Token，授予 Workers AI 读写、Account Settings 读取和 Account Analytics 读取权限。请在控制台核对 Workers 套餐，无法核实免费套餐时仅查看额度。升级为付费套餐前请先停用此账号，避免超额计费。每日额度按 UTC 零点重置，详见 [Workers AI 定价](https://developers.cloudflare.com/workers-ai/platform/pricing/)。
+
+端砚仅开放已验证的 `intern-s2` 图文模型。使用已有 API Key，不读取浏览器登录态，不创建或清理控制台密钥。macOS 也可在应用私有目录的 `ProviderImports` 下放置 `inkstone.key`，目录和文件须仅限本人访问。启动时如尚未保存端砚账号，应用会验证并导入，读回匹配后移除原文件。是否启用本机模型和发布给 Magpie 仍由用户决定。
 
 升级后，已退役应用的登录、奖励记录和模型授权会先备份在本机私有迁移目录，再从在用账号和模型连接中移除。已保留应用的账号和历史调用记录不受影响。
 

@@ -1,22 +1,34 @@
-# magpie-kettu-quotas 0.3.3
+# magpie-kettu-quotas 0.4.1
 
 在 **Magpie** 安装一次，在 **Kettu → 用量 → 套餐限额** 查看各账号的剩余额度、同套餐汇总和即将重置的额度。原有卡片会保留，新增卡片以 **Magpie ·** 开头。
 
 ## 安装与升级
 
-**启用前请了解**　此插件包含非官方的 Kettu 适配功能。首次成功读取 Magpie 额度后，插件会在 Kettu 完全退出时自动备份并修改匹配的 Windows Kettu 0.1.65 的 `resources/app.asar`。仅在你接受这项更改时启用。安装包内已包含所需代码，无需另装补丁或执行命令。
+**启用前请了解**　此插件包含非官方的 Kettu 适配功能。首次成功读取 Magpie 额度后，插件会检测匹配的 Windows Kettu 0.1.65。需要接入或升级适配时，插件会等待 Kettu 完全退出，再弹出 Windows 本机确认窗口。只有选择「是」才会备份并修改 `resources/app.asar`，包括用量页和设备会话模块。选择「否」、关闭窗口或 120 秒超时均不会写入 Kettu。向已配对 Android 设备发送额度默认关闭。无需另装补丁或执行命令。
 
 **账号与权限**　本项目是带本机服务的 Magpie 页面插件，采用 OpenCode 插件入口格式，仅在 Magpie 中启动。不提供模型、登录入口或供应商，不接管请求和路由。请先在 Magpie 中登录需要查看的账号，登录凭据仍由 Magpie 和相应的供应商插件管理。页面不调用 `magpie.read`，无需申请桥接读取权限。后台服务使用本机 Magpie 额度接口。插件不保存登录令牌或网关密钥。
 
-**Windows integration notice**　This unofficial Magpie plugin automatically backs up and modifies the matching Windows Kettu 0.1.65 `resources/app.asar` once Kettu exits. It can upgrade an existing integration. Enable it only if you accept this change. To restore the backup, quit Kettu and choose **移除** on the plugin page before uninstalling. The plugin reads quotas from the local Magpie gateway. It provides no sign-in or models.
+**Windows integration notice**　This unofficial plugin waits for Windows Kettu 0.1.65 to exit and asks for local confirmation before installing or upgrading the integration. Only an explicit Yes allows it to back up and modify the matching `resources/app.asar`, including the device session module. Sending quota cards to all paired Android devices is off by default. If enabled, email addresses are masked but aliases may remain visible. To restore the backup, quit Kettu and choose **移除** on the plugin page before uninstalling.
 
-1. 打开 Magpie 的「插件 → 添加插件」，输入 `magpie-kettu-quotas`（npm）或 `github:zxn091651/magpie-kettu-quotas` 并启用。也可从 [Releases](https://github.com/zxn091651/magpie-kettu-quotas/releases) 下载 ZIP，解压到固定位置，把含 `package.json` 的目录添加为本地插件。切换安装来源时先在插件管理中移除旧条目，避免端口冲突。原来的偏好会保留。
+1. 在 Windows 的 Magpie「插件 → 添加插件」中输入 `npm:magpie-kettu-quotas`。已从 npm 安装的用户可在插件管理中更新。也可下载 [GitHub Release](https://github.com/zxn091651/magpie-kettu-quotas/releases/latest) 中的插件 ZIP，解压到固定位置后添加含 `package.json` 的本地目录。切换安装来源时先在插件管理中移除旧条目，避免端口冲突。启用后确认页面显示 v0.4.1 或更新版本。
 2. 若 Kettu 正在运行，请保存工作并从系统托盘完全退出一次，保持 Magpie 运行。插件每 5 秒检查一次，不会强制关闭 Kettu。
-3. 在 Magpie 的「Kettu 额度」看到 **已接入** 后打开 Kettu，进入「用量 → 套餐限额」，选择「剩余」。查看本机或全部电脑，卡片多时展开列表。控制页只用来查看状态和改偏好，自动接入无需打开该页或点击「同步」。
+3. 核对 Windows 弹窗中的安装路径，接受修改时选择「是」。取消后本次运行不会自动再次询问，可在插件页手动接入。在 Magpie 的「Kettu 额度」看到 **已接入** 后打开 Kettu，进入「用量 → 套餐限额」，选择「剩余」。
 
-**从 0.3.0 升级**　请在 Magpie 的插件管理中更换插件，保留原版备份。无需在旧控制页点「移除」。新版会校验旧版接入和原版备份，等待 Kettu 退出后从原版备份重新生成适配文件。若已手动还原过 Kettu，插件会尊重还原选择，需在控制页手动接入。
+**从 0.4.0 升级**　如已接入，只需更新 Magpie 插件。Kettu 端适配文件未变，无需再次写入。已有的 Android 同步设置保持不变。
 
-**从 0.3.1 或 0.3.2 升级**　桌面端适配保持兼容。0.3.3 起本机服务默认端口为 43827，避免与 Nowledge Mem 共用端口。若曾在选项中手动指定 3479，请删除该选项或改为可用端口。
+**从 0.3.x 升级**　保留原版备份，无需在旧控制页点「移除」。新版会校验旧版接入和原版备份，等待 Kettu 退出并经你确认后从备份重新生成适配文件。若已手动还原过 Kettu，需在控制页手动接入。
+
+0.3.3 起本机服务默认端口为 43827，避免与 Nowledge Mem 共用端口。若曾在选项中手动指定 3479，请删除该选项或改为可用端口。
+
+## Android 手机的套餐限额
+
+1. 在电脑的 Magpie → Kettu 额度 → 连接中勾选 **同步到已配对的 Android 设备**。此选项默认关闭。请确认所有已配对的 Android 设备均可信。
+2. 让电脑端 Magpie 和 Kettu 保持运行。手机打开已配对的 Kettu，选择这台 Windows 电脑或「全部」，进入「用量 → 套餐限额」。如已在用量页，请刷新或重新连接。无需在手机上另装插件。
+3. 若看不到，请先单独选择这台电脑。确认电脑端显示「已接入」、至少有一个已启用的智能体，且手机版本支持[供应商额度卡片](https://github.com/KettuAI/android/blob/9a33bda347c24740344a3294ed8684b37716811b/kettu-kit/src/main/kotlin/sh/kettu/kit/model/UsageTypes.kt)。所有已选账号都有本机原生额度时，切换「账号与汇总」才能额外显示符合条件的汇总卡。
+
+手机只接收选中的订阅额度、账号显示名、套餐、时间窗口及汇总。邮箱强制遮挡，别名和来源可能可见。不会同步 API 余额、登录密钥或账号匹配值。Android 可能缓存最近一次状态，关闭同步后请让手机在线刷新。插件不会清除离线设备上的缓存。
+
+电脑端接入会更新 Kettu 的设备会话模块。开启后，插件通过现有配对连接将卡片附在已启用智能体的供应商列表上。手机可能在该智能体详情中也显示这些条目。每 15 秒检查本机快照，额度变化时推送。插件只与本机原生额度去重，多台电脑各自提供的同一账号仍可能重复。不改变主机的智能体配置、新建模型或监听额外端口。0.4.0 已通过模拟会话和 Android 手机实测，其他手机版本的兼容性仍取决于 Kettu 客户端。
 
 ## 重复账号和自动刷新
 
@@ -39,7 +51,7 @@
 - **未找到或发现多个 Kettu** 时，可在插件选项中将 `kettuDir` 设置为包含 `Kettu.exe` 的绝对目录，例如 `D:\Kettu`，再重新加载插件。自动查找范围包括当前用户的 LocalAppData 下的 Programs、Program Files 以及 C、D、E 盘根目录下的 Kettu。
 - **未接入或自动接入未完成** 时请检查本机 Magpie 网关、安装目录写入权限和备份状态。修复后可以在控制页点「手动接入」，在 Windows 窗口确认。版本不匹配或备份异常时插件停止写入。Kettu 升级后可能需要更新插件，请勿用旧备份覆盖新版。
 - **移除接入** 时先完全退出 Kettu，再在 Magpie 的「Kettu 额度」点「移除」并确认。插件校验并还原原版，保留同目录的 `app.asar.magpie-0.1.65.bak`，防止下次启动自动重新接入。请保留备份。随后可停用或移除 Magpie 插件。单独停用插件只会停止更新额度。
-- 自动接入默认开启。仅需控制页时，在首次启用前把插件选项 `autoConnect` 设为 `false`。只有在适配成功后，Kettu 的[套餐限额组件](https://github.com/KettuAI/Kettu/blob/v0.1.65/src/renderer/src/features/usage/plan-cards.ts)才会读取 Magpie 卡片。
+- `autoConnect` 默认开启自动检测和本机确认提示。设为 `false` 可关闭自动提示，手动接入仍需确认。只有在适配成功后，Kettu 的[套餐限额组件](https://github.com/KettuAI/Kettu/blob/v0.1.65/src/renderer/src/features/usage/plan-cards.ts)才会读取 Magpie 卡片。
 
 ## 本机数据
 
@@ -49,7 +61,7 @@
 
 ## 开发验证
 
-发行包不含 Kettu 本体、账号快照或用户配置。适配仅支持 SHA-256 为 `37c70ac4f8b2307a80394f609e8d4ff1d8a6c58a1494530fa387bff7a290b597` 的原版资源。改动涉及主进程、预加载脚本、套餐卡片与用量页。不会修改 Kettu.exe、模型路由或用量数据库。
+发行包不含 Kettu 本体、账号快照或用户配置。适配仅支持 SHA-256 为 `37c70ac4f8b2307a80394f609e8d4ff1d8a6c58a1494530fa387bff7a290b597` 的原版资源。改动涉及主进程、预加载脚本、套餐卡片、用量页与设备会话模块。不会修改 Kettu.exe、模型路由或用量数据库。
 
 在 Windows 和 Node.js 24 下用 `npm test` 运行模拟网关测试。以下命令仅供开发验证，读取原件后在内存或临时目录操作，无需启动 Kettu。
 
