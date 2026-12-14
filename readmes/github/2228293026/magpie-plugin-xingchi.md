@@ -256,7 +256,7 @@ magpie plugin options magpie-plugin-xingchi '{"userAgent":"codex_cli_rs/0.177.4"
 
 | 预设 | 实际发送的 UA |
 | --- | --- |
-| `opencode`（默认） | `opencode/2.4.5` |
+| `opencode`（默认） | `opencode/2.5.0` |
 | `claude` | `claude-cli/2.1.327 (external, cli)` |
 | `cline` | `Cline/3.0.74` |
 | `cursor` | `Cursor/1.0.3` |
@@ -272,8 +272,27 @@ magpie plugin options magpie-plugin-xingchi '{"userAgent":"codex_cli_rs/0.177.4"
 
 - 上游 agent 自带的 UA 若在白名单里就**原样保留**（例如 Claude Code 的
   `claude-cli/2.1.327 (external, cli)` 或 Codex CLI 的 `codex_cli_rs/0.177.4`），网关看到的仍是真实客户端；
-- 否则替换成默认的 `opencode/2.4.5`，满足网关要求的最低版本；
+- 否则替换成默认的 `opencode/2.5.0`，满足网关要求的最低版本；
 - 若选中的 UA 被网关 403 拒绝（`client_not_allowed`），插件自动用默认 UA 重试一次。
+
+#### 默认 UA 会被单独拉黑
+
+白名单和版本号都满足，不等于放行：上游会按具体 UA 字符串拦截。2026-12-14 实测同一个
+`gpt-6.3-astra` 请求，只改 UA：
+
+| UA | 结果 |
+| --- | --- |
+| `opencode/2.4.5`（当时的默认值） | 403「仅支持最新交互式官方编程客户端使用…」 |
+| `opencode/2.5.0` | 200 |
+| `deepseek-harness/0.4.4` | 200 |
+| `Cursor/1.0.3` | 200 |
+
+所以默认值不能长期钉在一个版本上：`opencode/2.4.5` 被拦后，所有走默认 UA 的模型请求
+都会 403。当前默认值已提到 `opencode/2.5.0`（见 issue #13 的实测定位）。
+自选 `userAgent` 时请挑一个当前实测可用的新版本，不要沿用旧版本号。
+
+注意：`insufficient dedicated balance for this group` 也是 403，但那是分组专属额度为 0，
+换 UA 无解，与客户端门禁无关。
 
 Claude 模型走 Anthropic Messages。星驰只放行系统提示里带 Claude Code 身份的 Claude 请求
 （实测与 UA、请求头无关），所以发往星驰的 Claude 请求如果没有带，插件会在 Messages 的
@@ -323,9 +342,11 @@ Claude 的 `max` 不套用 GPT 的 `xhigh` 降级规则。
 插件根据上游反馈动态学习会话上限，不固定为 20 或 100 轮：
 
 - **默认开启提前封装**（`presetTurnLimits: true`）。没有有效的模型回复预算时，
-  插件按 100 个模型条目预留 5 个位置，超过 95 个就尝试提前封装。比如有 105 次已完成的独立工具调用，
+  插件按 100 个模型条目做预算，达到 100 个才封装，保留最近 95 次原生调用。比如有 105 次已完成的独立工具调用，
   首次发送时保留最近 95 次原生调用，前 10 次及结果写入历史 JSON。实际模型预算优先，包含零预算。
   预设只作用于配置网关的非 Claude `POST /responses`，不设定用户轮次上限，也不触发 Codex 自动续接。
+  封装会改写 `input` 开头，上游的前缀缓存随之失效，因此不允许「提前 5 个位置就每轮重打包」：
+  打包后原生部分只有 95 条，要到再次达到上限才会重打包，期间前缀保持不变（见 issue #16）。
 - 设置 `presetTurnLimits: false` 可关闭预设，只根据上游反馈合并历史。收到明确的 `session_turn_limit_exceeded` 后，
   插件从结构化字段或中英文错误消息读取轮数，按新值封装原始历史并重试一次。
 - 观察值按实际网关、API key 和模型隔离，分组切换使用该组的 key。
@@ -512,7 +533,7 @@ bun test tests/history-reasoning.test.mjs tests/history-reasoning-loader.test.mj
 
 | 选项 | 默认值 | 用途 |
 | --- | --- | --- |
-| `userAgent` | 未设置 | 指定上游客户端 UA。支持 UA 预设名或完整字符串；留空时保留识别到的 Codex / OpenCode UA，其他 UA 回退到 `opencode/2.4.5`。 |
+| `userAgent` | 未设置 | 指定上游客户端 UA。支持 UA 预设名或完整字符串；留空时保留识别到的 Codex / OpenCode UA，其他 UA 回退到 `opencode/2.5.0`。 |
 | `historyPacking` | `true` | 合并较早的可读历史，排除文本归档中的不透明推理密文；无需 Codex 钩子。 |
 | `presetTurnLimits` | `true` | 缺少模型回复预算时，超过 95 个模型条目就尝试提前封装；需要开启 `historyPacking`。 |
 | `codexAutoHandoff` | `false` | 通过下方的 Codex 钩子自动创建续接会话。 |
