@@ -2,11 +2,11 @@
 
 **无需 Grok Build（Cursor）订阅也能用**：本插件把 **Magpie** 中配置的模型与路由组接入 Grok Build 的模型菜单，默认隐藏 Grok Build Auto 入口，保留 Grok Build 原有登录与 Tab 补全；也可开启「显示 Grok Build 官方模型」，让官方模型与 Magpie 模型同时可选。
 
-- **当前版本**：`0.2.70`（本地增强版）
+- **当前版本**：`0.2.81`（本地增强版）
 - **适配范围**：Grok Build（Cursor）3.28.x ～ 3.34.19（已实测；3.34.19 已验证）；控制台会读取本机实际版本，超出范围时标记「未验证」并建议先运行自检
 - **平台支持**：macOS（Apple Silicon 与 Intel x64，LaunchAgent 守护；Intel 引擎从对应 Release 资产按平台下载）、Windows x64（登录自启动用启动文件夹 VBS，被安全软件拦截时自动回退到 `HKCU` Run 注册表项；控制台的「启动 / 重启」经按需计划任务拉起后台，Magpie 更换插件宿主不会影响桥接；0.2.51 起 Agents Window 通过接管开始菜单启动入口注入代理，控制台支持 Windows 运行态诊断；引擎从 win32-x64 Release 资产按平台下载，无需管理员权限即可常驻；首次信任证书需一次管理员确认）与 Linux x64/arm64（systemd 用户单元守护，引擎从 linux-<arch> Release 资产按平台下载；证书写入 Grok Build `argv.json` 与用户 NSS 库，无需 root；无 systemd 用户实例时回退为分离进程）
-- **与上游的关系**：基于 [nodlles/magpie-agent-cursor-bridge](https://github.com/nodlles/magpie-agent-cursor-bridge) `v0.2.2` 与本机 fork 增补；底层引擎直接使用 [kingchen95272025/cursor-byok-enhanced](https://github.com/kingchen95272025/cursor-byok-enhanced)（其本身基于 [leookun/cursor-byok v1.0.1](https://github.com/leookun/cursor-byok/tree/v1.0.1) 归档版的独立分支），构建时固定克隆其 `engine-0.2.24` 标签，不再对上游打补丁；Linux 适配参考 [Ice0828/magpie-agent-cursor-bridge-linux](https://github.com/Ice0828/magpie-agent-cursor-bridge-linux)
-- **本仓库定位**：公开增强版，GitHub topic 已标记 `magpie-plugin`；可从 Magpie 插件页安装 `github:kingchen95272025/magpie-agent-cursor-bridge-enhanced#v0.2.70`，也支持本机源码安装
+- **与上游的关系**：基于 [nodlles/magpie-agent-cursor-bridge](https://github.com/nodlles/magpie-agent-cursor-bridge) `v0.2.2` 与本机 fork 增补；底层引擎直接使用 [kingchen95272025/cursor-byok-enhanced](https://github.com/kingchen95272025/cursor-byok-enhanced)（其本身基于 [leookun/cursor-byok v1.0.1](https://github.com/leookun/cursor-byok/tree/v1.0.1) 归档版的独立分支），构建时固定克隆其对应引擎标签（当前 `engine-0.2.33`），不再对上游打补丁；Linux 适配参考 [Ice0828/magpie-agent-cursor-bridge-linux](https://github.com/Ice0828/magpie-agent-cursor-bridge-linux)
+- **本仓库定位**：公开增强版，GitHub topic 已标记 `magpie-plugin`；可从 Magpie 插件页安装 `github:kingchen95272025/magpie-agent-cursor-bridge-enhanced#v0.2.81`，也支持本机源码安装
 - **变更记录**：[CHANGELOG.md](CHANGELOG.md)
 
 ---
@@ -53,11 +53,17 @@ Grok Build 的 Agent / Composer 默认只认自家订阅与官方后端。通过
 | Magpie 模型目录同步（每 15 秒） | ✅ |
 | 模型选择器隐藏 Grok Build Auto（仅桥接目录模式） | ✅ |
 | Grok Build 官方模型与 Magpie 模型共存（控制台开关，默认关闭） | ✅ 0.2.40 |
-| 控制台「请求协议」诊断（显示 HTTP/1.1 的实际原因） | ✅ 0.2.42 |
+| 控制台「请求协议」诊断（新旧日志来源；显示实际协议与原因） | ✅ 0.2.77 |
+| 请求协议选择：自动 / HTTP/1.1 / HTTP/1.0 / HTTP/2（兼容新旧客户端） | ✅ 0.2.77（引擎 0.2.31） |
+| 协议切换双向动态自适应：控制台与 Grok Build 内切换均无需重启 | ✅ 0.2.78 |
+| 控制台请求协议日志读取防老化（尾部反向扫描，不再回退头部旧记录） | ✅ 0.2.81 |
 | 模型显示名短名化（`Opus` 而非三段长名） | ✅ 0.2.4 |
+| 控制台模型顺序同步 Grok Build 菜单（选中模型改为显式默认，不再强制置顶） | ✅ 0.2.79（引擎 0.2.32） |
+| 控制台模型表按 `modelOrder` 渲染并标注未连接模型 | ✅ 0.2.79 |
 | 运行模式：默认 / 轻量（SQLite 不落盘） | ✅ 0.2.6 |
 | Multitask 后台子代理完成后父代理接管 | ✅ 0.2.7 |
 | 子代理模式：异步后台 / 同步阻塞 | ✅ 0.2.8 |
+| Task / Multitask 子代理继承父代理推理强度、Fast 与上下文档位 | ✅ 0.2.80（引擎 0.2.33） |
 | 数据库管理：分类统计 / 分级清理 / VACUUM | ✅ 0.2.10 |
 | 数据库清理前备份 / `quick_check` | ✅ 0.2.24 |
 | 自动保留策略（调用日志 / 历史会话，在线分批） | ✅ 0.2.26 |
@@ -86,7 +92,7 @@ Grok Build 的 Agent / Composer 默认只认自家订阅与官方后端。通过
 | Grok Build 3.27 本地循环开关回退 | ✅ 上游 0.2.2 |
 | Agents Window（Molten）走桥接代理 | ✅ 0.2.46 |
 | Statsig gate 键与客户端哈希一致（`h*31+c` 十进制） | ✅ 0.2.46 |
-| Agent Review（bugbot；官方模型或指定 Magpie 模型） | ✅ 0.2.72（引擎 0.2.26；Magpie 模式本地 review） |
+| Agent Review（bugbot；官方模型或指定 Magpie 模型） | ✅ 0.2.77（引擎 0.2.31；本地 review、预算档位、自定义提示词与三协议入口） |
 | Remote-SSH 窗口的 Agent 经本机 Magpie 推理 | ✅ 0.2.73（命名档案写入本机路由；Private Inference 除外） |
 | Tab 补全 / 行内补全 | 沿用 Grok Build 原路径 |
 
@@ -325,7 +331,7 @@ Magpie 的代理卡片内部是内置 UI，插件无法把控件插进那张卡�
 - **强制重置**：桥接无法启动时的兜底按钮，弹窗确认后执行：停止后台服务（macOS `launchctl bootout`、Linux `systemctl --user stop`、Windows 结束计划任务与进程）→ 扫描并结束所有来自本桥接 release 目录的残留 supervisor / 原生引擎进程（pid 文件丢失也能清理）→ 把 `status.json`、`effective.json`、`agent-env`、`settings-journal.json`、`supervisor.lock` 备份到 `~/.config/magpie-cursor-bridge/backups/reset-<时间戳>/` → 尽力还原 Grok Build 的代理设置（`settings.json` 本身语法损坏时不阻塞启动，只给出提示）→ 删除上述运行态文件 → 重新执行「启动」。模型连接（`connection.json`）、可编辑参数（`bridge-settings.json`）、数据库与日志都会保留
 - **运行模式**：默认模式 / 轻量模式。轻量模式让原生引擎使用进程内存中的 SQLite（shared-cache），不写 `data/bridge.db`；切换后 supervisor 在 2 秒内自动重启引擎，当前对话可能中断一次。轻量模式会沿用上次的代理端口（端口占用时回退随机），避免 Grok Build 因端口变化而需要重启。
 - **可编辑参数**：折叠卡片，默认收起，点击标题或右侧箭头展开；收起时标题右侧显示当前运行模式（如「默认模式 · 展开编辑」）。展开后按「运行与引擎 / 接管与集成 / 模型与日志 / 数据保留」四组多行排列，每项旁的 `?` 悬浮显示说明、点击可固定（再点或点击空白处关闭）。参数包括模型目录同步间隔（默认 15 秒）、网关断线容错（默认 60 秒）、引擎日志上限（默认 4 MiB）、调用日志保留（默认 7 天，0=不自动清理）、历史会话保留（默认 0=不自动清理）、接管 Orca 聊天（默认开启）、显示 Grok Build 官方模型（默认关闭），写入 `~/.config/magpie-cursor-bridge/bridge-settings.json`。运行模式与同步间隔、容错在下一轮循环生效（模式变更会重启引擎）；日志上限在下次后台启动时生效；保留策略由 supervisor 启动独立子进程后台分批执行，数据库操作不占用主循环、不中断对话、不执行 VACUUM，结果写入 `retention.json` 并显示在控制台「自动清理」一栏。`orcaTakeover` 是持久意图：保存后立即应用，Orca 运行中则在它退出后由 supervisor 自动完成，重跑 setup 也遵循该值。
-- **模型显示名、顺序、隐藏与请求格式**：控制台独立的「模型显示名」折叠卡片（默认收起，展开才读取模型目录）中，每个模型一行：拖动行首 `⋮⋮` 调整顺序、勾选「菜单」决定是否在 Grok Build 中显示、填写显示名、选择请求格式（未设置 / OpenAI chat-completions / Responses / Anthropic）、行内「保存」只更新该行名称；「测试」向 Magpie 网关发送一条极短请求并显示延迟；顶部搜索框可按模型 ID 或名称过滤；底部「保存全部」一次保存名称、顺序、隐藏项与请求格式。配置写入 `bridge-settings.json` 的 `modelNames`、`modelOrder`、`modelHidden` 与 `modelEndpoints`，只影响传给引擎的目录，模型 ID、路由、计费与连接语义不变；请求格式未设置时保持桥接默认（OpenAI Responses 协议），只有显式选择后才改变该模型的协议；选择 Anthropic 时桥接只做协议映射，不额外附加 thinking 或 effort，思考档位仍由 Cursor 请求决定；模型 ID 由请求 URL 参与计算，切换请求格式后会重新生成该模型的 ID，保存后需到 Grok Build（Cursor）的模型菜单刷新列表，并在新会话中重新选择模型，否则会出现 Unknown model ID；当前选中的模型即使被隐藏也始终保留，避免路由失效。保存后 supervisor 更新 `effective.json`，引擎热更新模型目录，约 2–4 秒生效。
+- **模型显示名、顺序、隐藏与请求格式**：控制台独立的「模型显示名」折叠卡片（默认收起，展开才读取模型目录）中，每个模型一行：拖动行首 `⋮⋮` 调整顺序、勾选「菜单」决定是否在 Grok Build 中显示、填写显示名、选择请求格式（未设置 / OpenAI chat-completions / Responses / Anthropic）、行内「保存」只更新该行名称；「测试」向 Magpie 网关发送一条极短请求并显示延迟；顶部搜索框可按模型 ID 或名称过滤；底部「保存全部」一次保存名称、顺序、隐藏项与请求格式。表格行顺序按 `modelOrder` 渲染（与 Grok Build 菜单一致，未列入的按目录顺序跟随）；不在 Magpie 已选/连接目录（`pickedModels`）中的模型显示「未连接」徽标，不会出现在 Grok Build 菜单，需先在 Magpie 的 Agents 页面为 Grok Build 勾选；Grok Build 自带 Settings → Models 的开关是 Cursor 本地状态，独立于本卡片的「菜单」勾选（关闭的模型会被 Cursor 排到列表末尾并隐藏）；当前连接选中的模型作为默认模型（引擎 0.2.32 起通过显式默认模型提供，不再强制排在菜单第一位）。配置写入 `bridge-settings.json` 的 `modelNames`、`modelOrder`、`modelHidden` 与 `modelEndpoints`，只影响传给引擎的目录，模型 ID、路由、计费与连接语义不变；请求格式未设置时保持桥接默认（OpenAI Responses 协议），只有显式选择后才改变该模型的协议；选择 Anthropic 时桥接只做协议映射，不额外附加 thinking 或 effort，思考档位仍由 Cursor 请求决定；模型 ID 由请求 URL 参与计算，切换请求格式后会重新生成该模型的 ID，保存后需到 Grok Build（Cursor）的模型菜单刷新列表，并在新会话中重新选择模型，否则会出现 Unknown model ID；当前选中的模型即使被隐藏也始终保留，避免路由失效。保存后 supervisor 更新 `effective.json`，引擎热更新模型目录，约 2–4 秒生效。
 - **快捷入口**：配置目录、数据目录、诊断目录、`engine.log`、`supervisor.log`、`supervisor-error.log`、安装目录、插件目录。
 - **日志与诊断**：折叠卡片可读取三类日志的尾部（100–1000 行），按证书、端口、网关、协议、连接停滞、启动超时、代理改动归类并给出操作建议；Windows 后台没有控制台，supervisor 的启动、重启、网关告警与错误会镜像写入 `supervisor.log` / `supervisor-error.log`（4 MiB 轮转），同样可在此读取；「导出诊断包」把状态、设置、版本、平台、保留结果与脱敏日志写入 `data/diagnostics/diagnostics-<时间>.json`，并返回文件路径。
 - **Grok Build 存储**：折叠卡片浏览 Grok Build 自己的 `globalStorage/state.vscdb`（不是桥接的 `bridge.db`），用于查清几十 GB 的库到底花在哪里。概览显示文件 / WAL / 页数 / 空闲页与会话总数；会话列表按 `composerHeaders` 的索引读取，可按项目（`workspaceStorage/*/workspace.json` 映射到真实路径）、主会话 / 子代理 / 归档筛选，可按最近 7 天 / 1 个月 / 3 个月 / 半年 / 一年、早于 7 天 / 1 个月 / 3 个月 / 半年或自定义起止日期筛选，也可按已命名 / 未命名与 agent / chat / multitask 模式筛选；筛选区带标签、统一外观并可一键重置，默认每页 10 条（可选 10 / 20 / 50 / 100），分页显示「第 X / Y 页」；每行显示 8 位会话 ID（悬停看完整值）与会话体积（列表先渲染，体积随后一次请求合并计算并缓存 5 分钟，不阻塞浏览）；点击「打开」在弹窗中以 Grok Build Chat 式布局查看会话（用户消息气泡、助手正文、工具单行摘要）：按 `bubbleId:<composerId>:` 前缀读取消息，流式快照（`/s:<n>`）只计数不列出，Agent 工具调用（`call_*`）默认以单行「动词 + 目标」显示（读取 文件名、搜索文件 glob、执行命令 命令行、子代理 描述），点击展开参数与结果，取消「显示工具调用」可只看对话；不设分页，滚动到底自动追加，首屏不足一屏时自动补足；点击「查看原文」在弹窗中查看格式化 JSON（单条服务端截断 512 KB）。体积诊断按 Grok Build 官方的 8 个前缀类别统计，**打开面板不会扫盘**：小类点击即精确统计，`Agent 内容块 / 会话数据 / 消息正文 / 文件检查点` 默认用 1/16 十六进制分桶采样估算（约 15–30 秒），也可选择精确统计（内容块类可能数分钟），结果缓存 2 分钟。会话列表支持勾选（含全选当前页）后批量删除，也可按当前筛选「删除筛选结果」（单次上限 100 个会话）；删除前弹窗会统计行数、体积、数据库大小与磁盘可用，并要求勾选「已完全退出 Grok Build」加输入「删除」确认，服务端还会再检测一次 Grok Build 进程，运行中直接拒绝。删除范围只限会话自身的数据键（含消息、检查点、请求上下文、代码差异与 `composerHeaders` 行），不触碰 `agentKv:blob`；空间需要「清理与压缩」中的 VACUUM 才会释放，执行前校验临时空间并在完成后显示释放量。卡片底部的「官方清理入口」列出 Grok Build 命令面板中的 `Developer: Delete Old Chats`、`Developer: GC Agent KV Blobs`、`Developer: Reclaim Free Space` 并说明其保护范围，本面板不代为执行官方命令。浏览与统计优先用 `-readonly` 连接：Grok Build 运行中可直接查看；Grok Build 退出后其 `-wal` / `-shm` 会被清理，此时自动回退为带 `PRAGMA query_only` 的只读语义连接（语句层拒绝任何写入），因此关闭 Grok Build 后仍能浏览、选择并删除会话。删除与压缩是显式写操作，执行前强制检测 Grok Build 进程，运行中直接拒绝。
@@ -395,7 +401,7 @@ bash setup.command uninstall
 | 模型菜单为空 | 目录未同步 / Magpie 网关不可达 | 查 `status.json`、`engine.log`，确认 Magpie 在运行 |
 | 选 Magpie 模型后必然失败：`llm_calls` 是 49–63 ms 的 502（空响应体），Magpie `usage.jsonl` 零记录 | 引擎发往本机 Magpie（`127.0.0.1:3425`）的请求被系统代理（Clash/mihomo 等）劫走；Rust 客户端没有浏览器的隐式 loopback 例外 | 升级到 0.2.66+ 并**重启桥接**（引擎子进程只在启动时读取环境变量），引擎会带上 `NO_PROXY=127.0.0.1,localhost,::1`。仍复现时用 `RUST_LOG=debug` 启动引擎，检查是否出现 `proxy(...) intercepts 'http://127.0.0.1:3425/'` |
 | Grok Build 订阅的 Claude 等官方模型不在菜单里 | 「显示 Grok Build 官方模型」默认关闭，桥接只发布 Magpie 目录 | 控制台 → 可编辑参数 → 接管与集成 → 显示 Grok Build 官方模型 → 开启；引擎重启后**完全退出并重启 Grok Build**（仅重载窗口不够） |
-| 为什么 Grok Build 的请求是 HTTP/1.1？能改回 HTTP/2 吗 | 桥接依赖 HTTP/1.1，Grok Build 的 AI 请求才会经过本地代理；此外 Grok Build 服务端可能下发 `http2Config=FORCE_ALL_DISABLED`（`server_force_all`），优先级高于客户端设置，删掉 `cursor.general.disableHttp2` 也仍然是 HTTP/1.1 | 看控制台概览的「请求协议」：显示「HTTP/1.1 · Grok Build 服务端强制」表示由 Grok Build 策略决定，不是桥接限制；无需手动修改该设置 |
+| 为什么 Grok Build 的请求是 HTTP/1.1？能改回 HTTP/2 吗 | 控制台「可编辑参数 → 运行与引擎 → 请求协议选择」默认「自动」：不改写 Cursor 两键、也不强制服务端配置，跟随 Grok Build 默认（3.34.19 实测为 HTTP/2）；需要兜底时可显式选择「HTTP/1.1（SSE）」。「HTTP/1.0（轮询）」走 `RunPoll`，旧版客户端不支持轮询时自动回退 HTTP/1.1 SSE。引擎 0.2.31 已支持 h2 双向流 `AgentService/Run`（含 gzip Connect 帧）、`RunPoll` 与上游 h2 透传 | 切换动态生效，无需手动重启：控制台写入设置键后扩展宿主热切换传输，桥接自动重载 `grok-agents` daemon（约 2–4 秒）；在 Grok Build 设置中切换 HTTP Compatibility Mode 也会被自动采纳并同步到控制台与后台，引擎始终跟随客户端、不因协议切换重启。控制台「请求协议」读取 3.34+ 结构化日志、`grok-agents` daemon 日志与旧版 Agent Host 网络日志，显示实际协议、原因与数据来源（两者不一致时以 daemon 启动参数为准） |
 | 开启「显示 Grok Build 官方模型」后仍只有 Magpie 模型 | Grok Build 未登录、官方目录请求失败或离线，已回退本地目录 | 确认 Grok Build 已登录且能正常使用官方模型；查看 `engine.log` 中的 `Cursor catalog upstream unavailable` / `merge failed` |
 | 官方模型与 Magpie 模型如何区分计费 | 官方模型无角标，按 Grok Build 订阅计费；Magpie 模型带 `MAGPIE` 角标，按 Magpie 计费 | 以菜单中是否带 `MAGPIE` 角标为准；不确定时先切到 Magpie 模型 |
 | 关闭官方模型后 Auto 消失 | 桥接目录模式会隐藏 Grok Build 内置 Auto | 属预期；需要 Auto 时开启「显示 Grok Build 官方模型」 |

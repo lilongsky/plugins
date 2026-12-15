@@ -1,6 +1,6 @@
 # 公益站管理
 
-Magpie 插件「公益站管理」（`magpie-plugin-freemodel`）：用一个插件管理十个公益站点供应商。基于 `magpie-plugin-xingchi@0.11.0`，保留原有七个供应商及其多账号、浏览器登录、模型分组、余额、签到和协议处理，并支持 FreeGG、雍和AI 与 JarvisAI。
+Magpie 插件「公益站管理」（`magpie-plugin-freemodel`）：用一个插件管理十一家公益站点供应商。基于 `magpie-plugin-xingchi@0.11.0`，保留原有七个供应商及其多账号、浏览器登录、模型分组、余额、签到和协议处理，并支持 FreeGG、雍和AI、JarvisAI 与 12ZX。
 
 ## 安装
 
@@ -10,6 +10,7 @@ magpie plugin login freegg
 magpie plugin login openminds
 magpie plugin login yonghe
 magpie plugin login jarvisai
+magpie plugin login twelvezx
 ```
 
 已有 Xingchi 或 OpenMinds 插件时，先用 `magpie plugin list` 查看安装状态，再选择由本插件服务的供应商，例如：
@@ -21,7 +22,7 @@ magpie plugin use magpie-plugin-freemodel xingchi
 
 对其余需要切换的供应商执行相同命令。供应商 ID 保持不变，既有账号继续使用；旧插件可保留作为回滚项。需要切回时，用同一命令指定旧插件名称。
 
-## 十个供应商分别保存账号
+## 十一家供应商分别保存账号
 
 | 供应商 ID | 站点 | 登录方式与签到 |
 | --- | --- | --- |
@@ -35,12 +36,15 @@ magpie plugin use magpie-plugin-freemodel xingchi
 | `freegg` | [FreeGG](https://freegg.app) | 长期只读令牌查询余额；独立模型 API Key |
 | `yonghe` | [雍和AI](https://a.12300.top/dashboard) | 浏览器、API Key、网页令牌；站点签到组件接口 |
 | `jarvisai` | [JarvisAI](https://jarvisai.to) | 模型 API Key；网页登录后可查余额、每日签到 |
+| `twelvezx` | [12ZX](https://api.12zx.net) | 模型 API Key；网页登录查询余额与每日签到，可配对模型 Key |
 
 登录命令为 `magpie plugin login <供应商 ID>`。模型前缀也是对应 ID，例如 `openminds/…`、`yonghe/…`、`jarvisai/…`。原七站和雍和AI 以邮箱区分同站多账号；早期保存在 `xingchi` 下、带有站点元数据的账号仍按原站点路由。
 
 原七站和雍和AI 的浏览器登录会打开独立 Chrome/Edge 窗口，使用临时 profile。登录后插件读取网页会话和可用模型 Key；登录过程可能创建缺少的分组 Key，或为插件创建的未分组 Key 补上分组。仅刷新模型目录不会创建 Key。
 
 可通过 `XINGCHI_BROWSER` 指定浏览器，通过 `XINGCHI_PROFILE` 指定临时 profile 的父目录。
+
+12ZX 登录会打开普通浏览器窗口，用户在站点完成登录、Cloudflare 和验证码后，插件接收本站登录响应，并通过浏览器的存储与 Cookie 接口读取会话；登录后立即跳转也能继续接收。此流程不执行 `Runtime.evaluate`、不注入页面脚本，也不代填密码。若网站只发放访问令牌而没有续期 Cookie，插件仍会在令牌有效期内保存账号并签到；令牌过期后需要重新网页登录。
 
 ## FreeGG：余额令牌与模型 Key 分开添加
 
@@ -65,6 +69,26 @@ magpie plugin login jarvisai
 模型调用固定使用 `https://jarvisai.to/v1/responses`，只支持流式 Responses 请求；不会改用 Chat Completions，也不会自动重试。请求会保留 ua-switcher 已注入的身份头；缺少时才按插件 `userAgent` 选项补齐。官网说明服务会话上限为 27 万 tokens，并建议在约 25 万时 compact；这是站点会话限制，不代表模型固有上下文窗口。除 low、medium、high、xhigh 外，GPT-6 系列可选 `max`，`gpt-6.3-astra` 在可用的供应商目录中还可选 `persistent`（需要 Codex CLI 0.177.0 或更新版本）。插件原样转发档位，实际支持情况以站点响应为准。
 
 使用前也请留意 JarvisAI 的隐私说明：站点会记录发送给模型的内容，并用于额度结算、处理故障、识别刷量以及研究和改进模型。不要在提示词中粘贴密码或密钥。
+
+## 12ZX：模型、余额与每日签到
+
+```sh
+magpie plugin login twelvezx
+```
+
+在弹出的浏览器中完成登录后，插件用只读账号接口确认身份，关闭本次窗口并将账号加入 Magpie。若网站没有发放续期 Cookie，插件会保留可用的访问令牌，不再等待不存在的凭据；令牌过期后需重新网页登录。网站没有说明令牌有效期时，插件不会自行设为十分钟过期，以网站的认证结果为准。取消或未完成登录而超时也会关闭本次窗口；签到接口暂时不可用不会阻止账号保存。
+
+在 Magpie 账号设置里启用每日签到，并保持 Magpie 运行。插件先读取网站和当前账号的签到状态；已签到或账号未开放签到时不会提交。需要 Cloudflare 或验证码时，请先在 12ZX 网页完成验证。签到最多提交一次，并重新读取状态确认；如果提交结果不明，当天不会自动重发。提交记录保存在 Magpie 提供的工作目录下的 `twelvezx-checkins` 中，同账号重新登录或重启后仍保留；宿主未提供工作目录时，只能在当前进程内防重。奖励按站点返回的原始额度单位显示，不换算成美元。
+
+已有网页登录账号更新后可直接查询余额，无需重新登录。余额按网站的 `quota / quota_per_unit` 换算为 USD；余额刷新不会触发签到。
+
+模型调用需要在 12ZX 控制台创建的模型 API Key，网页登录令牌不能代替它。在登录方式中选择“模型 API Key”即可单独接入模型；若希望同一账号同时显示模型和余额，选择“网页登录”，在可选输入框中填写模型 Key 后完成网页登录。旧网页登录账号没有模型 Key 时，可重新登录并填写该项。插件从 `/v1/models` 读取实际目录，支持本站的 Responses 和 Chat Completions 请求，不自动创建 Key 或探测模型。
+
+### 整站统一使用 400k 上下文
+
+12ZX 的所有模型默认按 **400000 tokens（400k）** 报告上下文长度，新刷出的模型也会使用同一设置，无需逐个修改。在 Magpie 的插件页打开「公益站管理」选项，修改 `twelvezxContext` 后刷新 12ZX 模型目录即可统一调整；填写整数 tokens，例如 `400000` 或 `600000`，不要填写 `400k`。设为 `0` 可关闭整站覆盖，改用站点目录提供的长度；目录未说明时沿用 `128000`。输出上限不会超过所配置的上下文。
+
+`twelvezxContext` 是插件的独立选项，不会自动同步供应商「高级设置」里的上下文值。Magpie 已有的单模型覆盖仍优先；若某个模型没有跟随统一值，请清除它的旧单模型覆盖。这里调整的是 Magpie 使用的目录规格，12ZX 上游实际能否接收 400k 输入仍以站点限制为准。
 
 ## 雍和AI：独立账号、模型目录与每日签到
 
@@ -115,7 +139,7 @@ copy(JSON.stringify({
 - 原七站与雍和AI 的模型规格和推理选项沿用基底；雍和AI 不发送工具能力探测请求，也暂不向 Magpie 声明模型支持工具调用。FreeGG 仅使用实时目录，通用规格为 `128000` 上下文、`32768` 输出。JarvisAI 仅读取实时模型目录，按站点文档设置 27 万 tokens 的会话上限；实际能力与额度以上游为准。
 
 ```sh
-magpie plugin options magpie-plugin-freemodel '{"historyPacking":true,"preserveMax":true,"codexAutoHandoff":false,"codexAutoOpen":true}'
+magpie plugin options magpie-plugin-freemodel '{"historyPacking":true,"preserveMax":true,"codexAutoHandoff":false,"codexAutoOpen":true,"twelvezxContext":400000}'
 ```
 
 `bufferChatflowsStream` 已移除，旧配置中保留该字段也会被忽略。
@@ -136,6 +160,8 @@ FreeGG 地址可单独设置为 `sites.freegg` 的 `panelBaseUrl`、`apiBaseUrl`
 
 需要 Node.js 22+。运行时没有新增第三方依赖。
 
+仓库内的 [`magpie-provider-integration` Skill](.agents/skills/magpie-provider-integration/SKILL.md) 记录本项目新增供应商时的宿主契约、登录、模型、余额、签到和验收要求。在支持 Codex Skills 的工具中可用 `$magpie-provider-integration` 调用。
+
 ```sh
 npm test
 npm run package:magpie
@@ -145,11 +171,11 @@ Windows 打包脚本生成 npm TGZ、ZIP 和可安装目录，位置记录在 `d
 
 宿主测试自动发现本机 Magpie 的 Bun 和插件宿主，也可设置 `MAGPIE_BUN`、`MAGPIE_HOST`。它使用独立临时账号文件，网络仅连接本地 HTTP fixture；未安装宿主时该项会跳过。设置 `MAGPIE_PLUGIN_UNDER_TEST` 可检查解压后的打包目录或实际安装目录。测试记录放在系统临时目录，或 `MAGPIE_TEST_OUTPUT` 指定的目录。
 
-本地测试用例包含十个供应商注册、JarvisAI 模型 Key 与网页会话配对、余额只读、轮换续期、已签到不提交、单次签到与结果不明保护，以及流式 Responses；还覆盖 FreeGG 余额与模型 Key 分离、OpenMinds 旧账号/续期、异号续期拒绝、重定向领取保护、单次领取、模型工具调用与 SSE，以及宿主重启后的凭据保存。ChatflowsAI 用例包含增量文本与工具事件、旧缓冲选项、旧账号路由、未带结束事件的 SSE 原样转发和 cyber_policy 终止。雍和AI 用例包含站点隔离、面板请求头、签到字段、已签到时不再提交、领取结果不明、余额刷新不签到、无主动模型探测及 cyber_policy 终止。真实站点登录、真实模型调用、领取到账和次日调度仍需按下列清单验收。
+本地测试用例包含十一家供应商注册、12ZX 的网页登录响应捕获、账号身份核验、签到状态检查、单次提交与结果不明保护；还覆盖 JarvisAI 模型 Key 与网页会话配对、余额只读、轮换续期、流式 Responses，以及 FreeGG 余额与模型 Key 分离、OpenMinds 旧账号/续期、异号续期拒绝、重定向领取保护、单次领取、模型工具调用与 SSE，以及宿主重启后的凭据保存。ChatflowsAI 用例包含增量文本与工具事件、旧缓冲选项、旧账号路由、未带结束事件的 SSE 原样转发和 cyber_policy 终止。雍和AI 用例包含站点隔离、面板请求头、签到字段、已签到时不再提交、领取结果不明、余额刷新不签到、无主动模型探测及 cyber_policy 终止。12ZX 真实登录、签到到账和次日调度仍需按下列清单验收。
 
 ### 真实环境验收清单
 
-- [ ] Magpie 插件页显示本插件，十个供应商均可见；各供应商的服务来源选择本插件。
+- [ ] Magpie 插件页显示本插件，十一个供应商均可见；各供应商的服务来源选择本插件。
 - [ ] 原七站既有账号仍能读取对应站点余额和模型，不出现重复供应商或跨站账号覆盖。
 - [ ] ChatflowsAI 长回复逐步显示，工具调用可正常续发；旧配置中的 `bufferChatflowsStream: true` 不会恢复整段等待。
 - [ ] FreeGG 只读令牌显示正确余额；单独添加模型 Key 后能读取目录并完成一次模型请求。
@@ -161,8 +187,40 @@ Windows 打包脚本生成 npm TGZ、ZIP 和可安装目录，位置记录在 `d
 - [ ] JarvisAI 用 Codex（GPT）分组的 Key 刷新目录，确认可见模型与 `/v1/models` 返回一致，并完成一次流式 Responses 调用。
 - [ ] JarvisAI 选择“网页登录”方式配对模型 Key，确认浏览器登录成功后余额显示正确；仅 API Key 账号显示需要网页登录提示。
 - [ ] JarvisAI 当天已签到时不提交；执行一次自动签到并核对到账金额和重复调用状态；次日确认每日调度。
+- [ ] 12ZX 已有网页登录账号刷新余额，与官网数值一致且不触发签到；填写模型 API Key 后刷新目录，并完成一次普通模型请求。
+- [ ] 在「公益站管理」插件选项确认 `twelvezxContext: 400000`，刷新插件供应商 `twelvezx`（不是手动供应商 `12zx`）的目录；无单模型覆盖的已有模型和新模型均显示 400k。
+- [ ] 12ZX 手动登录后能保存同一账号；未签到时最多提交一次并确认网站记录。若没有续期 Cookie，访问令牌过期后需重新登录，因此不能保证次日无人值守签到。
 
 ## 更新说明
+
+### 0.15.10 · 2026-12-15
+
+- 新增 `twelvezxContext` 插件选项，默认 `400000`，统一覆盖 12ZX 全部模型的上下文长度，包括刷新后新增的模型。设为 `0` 可恢复站点目录规格和原有 128k 兜底。
+- 此选项独立于供应商高级设置；已有单模型覆盖仍按 Magpie 的优先级生效。仅修改本地模型规格，不改变上游实际容量。
+
+### 0.15.9 · 2026-12-15
+
+- 12ZX 新增账户余额查询，已有网页登录账号可直接使用；查询只读取资料和额度换算比例，不提交签到。
+- 新增独立模型 API Key 登录，以及网页登录时可选配对模型 Key；模型目录从 `/v1/models` 读取，模型请求使用独立 Key，面板令牌仅用于账户接口。
+- 保留 12ZX 登录捕获、会话续期和当天签到防重机制。新增能力以本地模拟和打包宿主验证为准，真实账号余额、模型调用与次日签到仍需更新后验收。
+
+### 0.15.8 · 2026-12-14
+
+- 修复 12ZX 登录接口只返回访问令牌时，插件一直等续期 Cookie 导致账号无法保存的问题；身份核验成功后会保存有效访问令牌并关闭窗口。
+- 账户请求按 12ZX 网页的规则直接携带访问令牌，不再添加 `Bearer ` 前缀。未知有效期的令牌不再被人为设为十分钟失效；网站返回 401 时提示重新登录。
+- 访问令牌有效期间可查询并执行签到；若网站未提供续期凭据，令牌过期后提示重新登录，因此不能保证次日无人值守签到。
+- 当天的提交记录独立于登录凭据保存；重新登录同一账号或重启 Magpie 后，结果不明的签到也不会再次提交。
+
+### 0.15.7 · 2026-12-14
+
+- 修复 12ZX 网页显示登录成功，但浏览器持续等待、账号未加入 Magpie 的捕获路径：补充本站存储读取与 Cookie 延迟到达处理，不执行页面脚本。
+- 登录仅核对账号身份，签到状态在签到时单独读取；取消、超时和完成时清理本次登录窗口。
+
+### 0.15.6 · 2026-12-14
+
+- 新增 12ZX 独立供应商，支持网页登录与每日签到，不接入模型和余额。
+- 登录响应按网站实际格式捕获 access token 与 HttpOnly refresh cookie；账号身份从只读资料接口确认，不执行页面脚本。
+- 签到前读取网站及账号签到状态，最多提交一次并回读确认；验证码由用户在网站完成，结果不明时当天不自动重发。
 
 ### 0.15.5 · 2026-12-14
 

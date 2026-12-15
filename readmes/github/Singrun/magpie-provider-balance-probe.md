@@ -4,19 +4,17 @@
 [![GitHub release](https://img.shields.io/github/v/release/Singrun/magpie-provider-balance-probe?include_prereleases)](https://github.com/Singrun/magpie-provider-balance-probe/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-Magpie 插件，用来识别受支持的第三方 API 中转平台余额接口，并将识别结果写入 Magpie 原生 Provider 余额配置。余额仍由 Magpie 自己读取和展示。
+配置和修复受支持的第三方 API 中转站余额接口，让 Magpie 在原生界面读取并显示余额。**计费倍率仅供查询，不写入供应商配置。**
 
-当前版本为 **0.0.5 预发布版**。探测规则覆盖下文列出的接口和响应结构；不同版本或经过修改的平台实例可能无法识别。
+探测规则覆盖下文列出的接口和响应结构；不同版本或经过修改的平台实例可能无法识别。
 
 ## 能力范围
 
 - 探测 Sub2API、New-API / One-API 和 LiteLLM 的已知余额接口。
 - 为识别成功的 Provider 补全或修复 `BalanceURL`、`BalancePath` 和 `BalanceMethod`。
 - 检查已配置余额接口是否可用；失效时尝试识别并修复。
-- 按需读取和同步 Sub2API Key 的计费倍率。
+- 在供应商速览中只读查询 Sub2API 的分组倍率，以及站点明确提供的逐模型倍率。
 - 在侧栏查看供应商的模型和基础估价倍率。
-
-探针确认接口结构后写入 Magpie 原生余额字段，之后由 Magpie 原生余额功能读取和展示余额。
 
 ## 安装
 
@@ -72,18 +70,21 @@ CLI 读取当前用户 Magpie 配置目录中的 `providers.json`。建议先运
 
 详情按需从 Magpie 读取，不写入插件选项。「选项」只用于运行设置，例如本地服务端口 `port`，通常无需填写。
 
-### 同步在线倍率
+### 查询在线倍率
 
-在「供应商速览」选择支持同步的 Sub2API 供应商，点 **同步倍率**。插件读取该供应商各启用 Key 的在线倍率，保存到 Magpie 的 Key 专属价格倍率，然后刷新当前页面。同步只在点击时执行；旁边的「刷新」只重读本机数据。
+在「供应商速览」选择支持查询的 Sub2API 供应商，点 **查询在线倍率**。同源节点可共用接口识别结果，各启用 Key 分别查询。速览用配置顺序的编号区分多把 Key；单把 Key 查询失败时，其他 Key 的结果仍可查看。若响应额外提供 `model_rate_multipliers`（模型 ID 到数值倍率），速览在对应 Key 下显示各模型的倍率，不和其他 Key 合并。查询结果只在当前页面展示。
 
-工具 `sync_provider_group_rates` 接受供应商 ID 数组 `providers`，默认只读；设 `apply: true` 才保存。也可在源码目录运行：
+速览按 Key 标明「已确认统一」「按模型变化」「按时段变化」「仅查到分组倍率」「模型覆盖范围未确认」或「查询失败」。模型和时段都影响倍率时会同时标明。相同的几个模型倍率不能证明全部模型统一：只有站点通过 `model_rate_scope: "all_key_models_fixed"` 扩展明确声明模型表覆盖该 Key 的所有可用模型、表内给出相同的固定生效倍率，且未启用时段规则时，才显示「已确认统一」。Sub2API 标准账单响应没有这项扩展。查询不写入价格设置，余额探测和修复可独立执行。
+
+工具 `sync_provider_group_rates` 接受供应商 ID 数组 `providers`，也可在源码目录运行：
 
 ```bash
 bun cli.js --sync-rates kiro-low kiro-high
-bun cli.js --sync-rates kiro-low kiro-high --apply
 ```
 
-同步针对默认认证的 Sub2API 供应商。同协议、主机和端口的节点可共享接口识别结果，每把启用的 Key 仍单独读取并验证账单响应。应用时用 Magpie CLI 写入各 Key 的**专属价格倍率**，覆盖这些 Key 原有的手设倍率，不改充值折扣。有时段倍率或无法用原生固定倍率表示的结果不会写入。已知按模型分别定价的 `woyao` 不参与固定 Key 倍率写入。页面刷新只读本机数据。
+这两个入口只返回分组倍率和查询状态；逐模型倍率在速览查看。
+
+从 `0.0.6` 或更早版本升级时，原有 Key 专属价格倍率继续参与 Magpie 估价。旧版写入和手动填写使用同一个原生字段；如需撤销旧值，请在 Magpie 中核对具体 Key 后恢复成原值，或在此前没有专属倍率时恢复为默认继承。
 
 ## 文件安全与隐私
 
