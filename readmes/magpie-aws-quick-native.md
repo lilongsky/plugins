@@ -91,6 +91,9 @@ Amazon Quick chat service (direct OAuth session)
 | Client identity | surfaceType / appVersion read from the pinned upstream source at load time: one desktop client per OAuth session |
 | Device slots | Deterministic per host and slot (at most 4); restart re-registers the same ids; a slot is reused only after its unregister settles |
 | Concurrency | Setup serialized per bridge; an abandoned thread releases its device at once |
+| Usage limit | Quick's "You've reached your usage limit" reply and upstream quota errors return 429 `rate_limit_error`; the account cools down until its usage window resets, so the gateway moves to the next account at once |
+| Content check | Quick's "did not pass our automated check" reply returns 400 `content_filter`; it is not re-sent and the account is not switched |
+| Stream cutoffs | A turn cut off while only reasoning continues once on the same thread; after 4 minutes of thinking it fails with 422, which clients do not retry |
 | Kill switches | `nativeTools: false` or `AWS_QUICK_NATIVE=0`; removing the plugin hands serving back to upstream |
 
 ## How it hooks in
@@ -167,7 +170,10 @@ shapes per file:
 - the camelCase exporter JSON (`email`, `accessToken`, `refreshToken`,
   `clientId`, `clientSecret`, `issuerUrl`, `wsHost`, `accountId`, `region`, …);
 - one stored session record (`tokens`/`client` shape);
-- a whole `oauth-sessions.json` dump (`{accounts:{…}}`) — every record inside.
+- a whole `oauth-sessions.json` dump (`{accounts:{…}}`) — every record inside;
+- a JSON array of any of the above (e.g. a multi-account camelCase export,
+  `[{email, accessToken, …}, …]`) — every element is imported, and a bad
+  element fails on its own row.
 
 Each credential is checked with the vendor exactly as a sign-in is (a real OIDC
 refresh, which also rotates the refresh token and fills the account profile),
@@ -218,6 +224,15 @@ adds:
 | `NATIVE_PRIME=0` (env) | Skip the priming turn; the request text carries the first-step note instead |
 | `NATIVE_DEBUG=1` (env) | Verbose bridge diagnostics |
 
+These upstream options also apply on the native path, with the same names and
+defaults:
+
+| Option | Effect |
+|---|---|
+| `streamContinuations` (default `1`) | A turn the server cuts off mid-stream ("Something went wrong" / `stream_truncated`) while the model has only reasoned is continued this many times on the same thread, anchored on the reasoning already captured; `0` turns it off. Once text or a tool call has reached the client, nothing is continued |
+| `thinkOnlyStallMs` (default `240000`) | Out of continuations, a reasoning-only cutoff after at least this much thinking fails as a non-retryable `422 invalid_request_error`; shorter ones keep the retryable `502` |
+| `clipArchive: true` (default off) | On a new thread, the turns the 64 KB frame cannot carry are written to a clip file (upstream's clip directory; `MAGPIE_QUICK_CLIP_DIR` overrides it) and the "N earlier message(s) omitted" marker becomes a note with the file path and the client tools that can read it. Off, the frame only counts the dropped turns. `clipArchiveUpload` is not used on the native path |
+
 Bridge log lines (priming outcome, setup failures, unregister failures) go to
 stderr by default; the magpie host pipes plugin stderr into its log. An
 explicitly passed `log` option still wins.
@@ -225,7 +240,7 @@ explicitly passed `log` option still wins.
 ## Testing
 
 ```bash
-npm test    # node --test test/*.test.mjs (53 cases, no real account needed)
+npm test    # node --test test/*.test.mjs (75 cases, no real account needed)
 bun test    # the same suite under bun
 ```
 
