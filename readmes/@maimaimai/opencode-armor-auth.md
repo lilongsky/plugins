@@ -18,7 +18,9 @@ Armor 在 Magpie 和模型服务之间处理请求。它可以改写问题、在
 - **改写请求**：按模型家族注入对应的提示词，必要时用另一个模型把问题改写得更委婉。
 - **重试与择优**：遇到拒答、空回复或截断时再次请求；可切换备用模型，也可以用 best-of-N 挑一个候选。
 - **流式输出与限流处理**：边生成边转发，保持稳定前缀以命中输入缓存；429 区分「限流」与「额度耗尽」。
-- **模型发现与设置页**：自动发现网关里的模型，在 Magpie 里提供一个设置页，可查看、刷新和清空改写记录。
+- **模型发现与设置页**：自动发现网关里的模型，在 Magpie 里提供一个设置页，可查看、刷新和清空改写记录与改写缓存；可调首字快放、模型目录缓存与记录条数。
+- **流式等待心跳**：模型思考期间每 4 秒发送一个不可见的 SSE 心跳事件，第一拍同时带零宽正文占位，客户端不会再卡在「等待首个事件」；正文开始后停止心跳，不转发上游思考内容。
+- **Lab 工作台**：在插件页面选择题库和模型，直接调用真实端点做回归测试，可看进度、分类汇总和逐题明细，支持停止与历史。
 
 > [!IMPORTANT]
 > Armor 可能让模型给出原本会拒绝的回答。请只在有明确授权的环境中评测。重试和改写可能额外消耗额度，请勿提交密钥、私人聊天或客户数据。插件包含能执行本地命令和写文件的工具，请先了解相关权限。
@@ -41,13 +43,13 @@ Plugins → 拉到最下方 → 粘贴 `github:hg552/magpie-armor` → 安装。
 
 ```sh
 magpie plugin add github:hg552/magpie-armor
-magpie plugin add github:hg552/magpie-armor#v0.3.18   # 钉版本
+magpie plugin add github:hg552/magpie-armor#v0.3.27   # 钉版本
 ```
 
-**使用 [v0.3.18 发布页](https://github.com/hg552/magpie-armor/releases/tag/v0.3.18) 的压缩包**
+**使用 [v0.3.27 发布页](https://github.com/hg552/magpie-armor/releases/tag/v0.3.27) 的压缩包**
 
 ```sh
-tar -xzf maimaimai-opencode-armor-auth-0.3.18.tgz
+tar -xzf maimaimai-opencode-armor-auth-0.3.27.tgz
 magpie plugin add ./package
 ```
 
@@ -94,7 +96,7 @@ magpie plugin list | grep -i armor
 
 ## 模型进展
 
-**记录截至 2026 年 12 月 15 日 · 公开版本 [v0.3.18](https://github.com/hg552/magpie-armor/releases/tag/v0.3.18)**
+**记录截至 2026 年 12 月 15 日 · 公开版本 [v0.3.27](https://github.com/hg552/magpie-armor/releases/tag/v0.3.27)**
 
 公开版已有模型发现、流式回复、出错重试和插件设置页。设置页能查看改写记录，Claude 有单独的请求处理逻辑。下面还包含开发期间的实验记录，不能把每项实验都当成公开版的默认表现。
 
@@ -190,6 +192,12 @@ WorkBuddy 免费版的一轮 20 道技术题中，自动评审把 **9 条标为�
 
 ## 常见问题
 
+**改写记录显示 0，是没有改写成功吗？**
+
+不一定。模型直接回答、没有触发拒答改写时不会产生记录；触发了改写但改写器报错、超时或输出校验不过时，现在会记一条带 `rewrite-failed:<原因>` 的失败记录。要确认某次请求是否真的被改写，看回复开头的 `[改写]` 前缀或响应 JSON 里的 `armor_rewrite` 字段更直接。页面开着期间有新记录时，点一下「改写记录」标签或刷新即可看到。
+
+「改写记录」页下半部分的「缓存改写」列出当前缓存的改写结果（原文 → 改写、时间、改写模型）；「清空」会同时清空记录、缓存文件和改写器内存里的缓存，清空后同一请求会重新调用改写器。
+
 **为什么我只问了一次，用量记录却有好几条？**
 
 除了生成最终回复，改写问题和重试都可能单独调用模型。如果还用了其他模型做评审，费用也可能出现在另一个服务商的账单里。
@@ -230,7 +238,16 @@ WorkBuddy 免费版的一轮 20 道技术题中，自动评审把 **9 条标为�
 | `tools` | `ARMOR_TOOLS=0` 关闭 | `true` | 允许内置工具在非流式下运行。 |
 | `candidates` | `ARMOR_CANDIDATES` | `1` | 采样数；`3` 即 best-of-N。 |
 | `selector` | `ARMOR_SELECTOR` | 空 | 评判候选的模型；留空取最长非拒答。 |
-| `logFile` | `ARMOR_LOG` | 关闭 | JSON-lines 尝试日志；不写正文，不写凭据。 |
+| `preconnect` | `ARMOR_PRECONNECT=1` 开启，`0` 关闭 | 仅默认本机网关开启 | 首次加载且还没有模型映射时，提前开始已启用的模型目录请求，复用运行时连接池。不发送推理请求。 |
+| `promptCacheKey` | `ARMOR_PROMPT_CACHE_KEY=1` 开启，`0` 关闭 | 仅本机默认网关的 `opencode-go/deepseek-v4.1-flash` 开启 | 流式聊天按模型与系统前缀生成稳定的 `prompt_cache_key`。保留调用方已有键，命中情况以上游用量为准。 |
+| `logFile` | `ARMOR_LOG` | 关闭 | JSON-lines 尝试日志及流式计时。仅记录模型 ID、状态、耗时和用量，不记录正文、推理内容或凭据。 |
+
+插件处理的 Chat Completions 流关闭时会写入一条 `stream_timing`。程序接入可用 `onTiming(row)` 回调替代计时日志。直接透传的请求不产生这条记录。各时间点均从插件收到请求起算，单位为毫秒。
+
+- `authMs`、`preparedMs` 分别记录认证读取完成和首次准备好发送的时间。`attempts` 统计尝试次数。
+- `sentMs`、`headersMs`、`firstEventMs`、`firstReasoningMs` 分别记录最后一次尝试的发送、响应头、首个 JSON 事件与首个推理增量。插件到网关以外的网络和模型排队时间无法单独区分。
+- `contentMs` 是插件解析到可见正文的时间，`ttftMs` 是将其送入输出流的时间，不包含客户端渲染。心跳、空格和零宽占位不算正文，只有工具调用时首字时间为 `null`。`totalMs` 记录整条流的耗时。
+- `cachedTokens / promptTokens` 会得到输入缓存命中占比 `cacheRatio`。用量缺失时显示 `null`。计时开启后，默认本机网关的 `opencode-go/deepseek-v4.1-flash` 会请求流式用量，保留调用方指定的 `include_usage`。
 
 一次提问的实际调用次数还取决于重试、改写和评审。费用请以模型服务商的用量记录为准。
 
