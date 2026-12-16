@@ -1,6 +1,6 @@
 # magpie-bohrium-scix · 玻尔·科学空间 Magpie 插件（isheng-eqi 仓库）
 
-Magpie / OpenCode 玻尔·科学空间（Bohrium SciX）插件：402→SciX 自动降级、光子到期优先、只显示剩余的光子额度。版本 **0.7.4**，自包含、零运行时依赖。
+Magpie / OpenCode 玻尔·科学空间（Bohrium SciX）插件：402→SciX 自动降级、光子到期优先、只显示剩余的光子额度。版本 **0.7.5**，自包含、零运行时依赖。
 
 - **安装：** `magpie plugin add github:isheng-eqi/magpie-bohrium-scix`
 - **Provider id：** `bohrium-scix`
@@ -15,6 +15,11 @@ Magpie / OpenCode 玻尔·科学空间（Bohrium SciX）插件：402→SciX 自�
 4. **多账号、签到、奖励**：支持网页 Cookie 粘贴、邮箱验证码、手机验证码登录；可在 Magpie 使用签到/任务中心、邀请有礼、桌面端光子领取、导出账号。
 
 > 估算边界：`runsOutAt` 来自真实入账到期日；`runsOut` 及批次剩余是按“先到期先消耗”的 FIFO 估算，不是官方财务值。玻尔站内单账号扣批顺序未获公开证实；本插件只影响 Magpie 在账号之间选谁。
+
+## 额度显示（0.7.5）
+
+- 2026-12-17 00:17 起，玻尔流水出现 `eventType=3 过期光子`，此前赠予的限时光子被平台集中记为过期，官方 `quota/info` 显示 `extraTotal=0`、只剩约 4,000 的本月套餐额度。旧版仍按早已写入的未来 `expireAt` 估算，会把剩余的 4,000 误标成 2027-03-16 到期、已用约九成。0.7.5 检测到官方过期记录后停止用旧批次估算，回退到官方套餐额度窗口。
+- 注意：过期是账号光子流水中的官方记录，并非插件扣费；出现官方过期记录后，本插件不再用历史 `expireAt` 做到期路由估算。
 
 ## 签到说明（0.7.4）
 
