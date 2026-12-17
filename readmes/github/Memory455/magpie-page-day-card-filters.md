@@ -50,6 +50,8 @@ If a filtered query fails, the plugin hides the previous receipt and pauses expo
 
 The plugin's Bun service listens on `127.0.0.1:3495` by default. Use the `port` option to change the port. Magpie Web uses its existing proxy.
 
+When Magpie reloads plugins, two hosts can briefly overlap. The new host checks for Day Card Filters, uses the existing service, then takes over the same port when it becomes available. If a different application is listening there, choose an unused port in the plugin options.
+
 Magpie's `usage:day` supplies the original receipt, date range, and display settings. The service reads `GET /v1/magpie/usage/requests` from the local gateway and sends only grouped totals and filter choices to the page.
 
 The plugin keeps usage data in memory and sends no telemetry. The service retains up to four search indexes. Each expires after 30 minutes of inactivity.
@@ -60,10 +62,11 @@ Request dates follow the gateway's usage time zone. If you use Magpie Web from a
 
 Run `magpie plugin add .` from the repository root to load a local checkout. Disable the GitHub installation first if both copies use the same port.
 
-The tests use synthetic records. The browser test needs Chromium and permission to listen on localhost.
+The tests use synthetic records. The service and browser tests need permission to listen on localhost. The browser test also needs Chromium.
 
 ```sh
 npm test
+npm run test:service
 bun test ./day-card.test.mjs
 npm install --ignore-scripts
 npm run test:browser
