@@ -18,6 +18,21 @@ reference later fixes come from; [docs/UPSTREAM.md](docs/UPSTREAM.md) says
 where this stands against it, and `node scripts/upstream.mjs` says what
 upstream has that this has not.
 
+## Contents
+
+- [What it signs in to](#what-it-signs-in-to)
+- [How to sign in](#how-to-sign-in)
+- [Requests](#requests)
+- [Models](#models)
+- [Credits in magpie](#credits-in-magpie)
+- [The free model's daily window (both builds)](#the-free-models-daily-window-both-builds)
+- [When free models work but a credit model does not](#when-free-models-work-but-a-credit-model-does-not)
+- [Not here](#not-here)
+- [Daily check-in](#daily-check-in)
+- [Use](#use)
+- [Develop](#develop)
+- [License](#license)
+
 ## What it signs in to
 
 | Provider id | Build | API |
@@ -271,9 +286,19 @@ Each chat carries WorkBuddy's headers:
   SDK it sends through (openai 6.25.0 on Electron 37's Node v22.21.1, a
   1200s timeout, no retries).
 
-Not sent: `X-Device-Token`, which the desktop app gets from Tencent's
-native device SDK before each prompt, and a `traceparent`, which the CLI
-adds only while its server-side tracing is on.
+`X-Device-Token` is sent only when one is given: since 0.3.1 a token in
+`WORKBUDDY_DEVICE_TOKEN` goes on the account API's requests (the meter's,
+the config read's, the plugin API's and `/v2/report`), as the desktop app
+sends the one
+Tencent's native Turing SDK mints for it — bound to the app's channel
+(400111 on WorkBuddy AI), fresh every five minutes. A client that runs
+that SDK (the app's `native/turing-sdk`) can keep one there; with none, no
+header goes, as before 0.3.1. `X-Device-Id-List`, whose `qimei36` is
+Tencent's QIMEI device id, is not sent at all: the QIMEI SDK's key is in the
+app's remote product config, not in the installer, so a fresh one cannot be
+minted here; the app puts it on `/v2/auth/state` and in its reports. Not
+sent either: a `traceparent`, which the CLI adds only while its
+server-side tracing is on.
 
 A WorkBuddy AI chat also carries, in its body, the `extra_vars` its own
 client sends (#691): `initiator: "user"` and `growthEvent`, a JSON string
@@ -808,8 +833,12 @@ that WorkBuddy answers 1001, 1002 or 1003 is `done`, `ineligible` or
 `inactive`. A claim turned away 401 while the account's credits still read
 is `ineligible`: that check-in takes WorkBuddy's own app. A transient
 billing failure is retried twice before the card shows the failure.
-Only WorkBuddy (China) checks in: the AI build has no claim endpoint, and
-its plugin carries no check-in hook.
+Both builds check in: the AI build serves the same meter — measured on
+2026-12-17 with a 5.12.5 account, `/v2/billing/meter/daily-checkin` on
+`www.workbuddy.ai` claimed 25 credits, the activity running to 12/31 with
+milestones at 3, 7 and 14 cumulative days — so its plugin carries the hook
+too. Before 0.3.1 it carried none, on #47's word that the AI build had no
+check-in.
 A request that gets no answer at all leaves the hook as a thrown error, so
 magpie retries it on its 1-minute offline backoff rather than the 30-minute
 one it gives a failed answer (#149).
@@ -850,15 +879,25 @@ docs/                REFUSED.md, UPSTREAM.md
 registry.json        the entry magpie's Plugins page reads
 upstream.json        the base commit and the upstream commits not yet ported
 scripts/             upstream.mjs: what upstream has that this has not
+                     test.mjs: the suite, under a throwaway home
+                     check.mjs: the tarball, registry.json, and a release's tag
 ```
 
 ```sh
-HOME=$(mktemp -d) bun test        # usage.test.mjs refuses to run against a real HOME
+npm test            # the suite, in a throwaway home, on any OS
+npm run test:watch  # the same, re-running on change
+npm run check       # what CI checks: the tarball ships only what loads, registry.json reads whole
+npm run check:release -- --tag=v0.3.1   # plus the repository and tag, before it is pushed
 ```
 
-On Windows, set both `HOME` and `USERPROFILE` to a temporary directory before
-`bun test`. The suite is upstream's plus one file of this repository's own: 507
-tests across 46 files, with `fetch` faked and no network; `tests/testdata/` holds the fixtures.
+The suite is upstream's plus one file of this repository's own: 511 tests across
+46 files, with `fetch` faked and no network; `tests/testdata/` holds the fixtures.
+`tests/usage.test.mjs` refuses to run against a real home, and Bun reads `HOME`
+once at start, so the isolation has to be in the environment of the process that
+runs the tests — `scripts/test.mjs` sets `HOME` and `USERPROFILE` to a temporary
+directory and runs `bun test` there, so nothing has to be exported by hand, on
+any OS. `bun test tests/usage.test.mjs` still works when you have set them
+yourself.
 
 Before committing, turn on the hook that keeps a credential out of this public
 repository (it is per clone; `.githooks/pre-commit` scans what the commit adds
