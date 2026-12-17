@@ -286,18 +286,46 @@ Each chat carries WorkBuddy's headers:
   SDK it sends through (openai 6.25.0 on Electron 37's Node v22.21.1, a
   1200s timeout, no retries).
 
+Measured on 5.13.1, 2026-12-17: WorkBuddy AI answers 400 `11128 request
+illegal` to a chat carrying none of those ids, and `11128 first message is
+not system prompt` when the first message is the user's. The China build
+answers 200 to both, and to a chat carrying a bogus `X-Device-Token`, so the
+check is the AI tenant's alone and nothing in it reads a device signal today.
+The CLI of 5.13.1 has no `Anthropic` and no `official CLI` in it at all —
+the `You are Claude Code, Anthropic's official CLI for Claude.` line older
+builds carried is gone - and a plain system prompt went through on both
+builds.
+
 `X-Device-Token` is sent only when one is given: since 0.3.1 a token in
 `WORKBUDDY_DEVICE_TOKEN` goes on the account API's requests (the meter's,
 the config read's, the plugin API's and `/v2/report`), as the desktop app
-sends the one
-Tencent's native Turing SDK mints for it — bound to the app's channel
-(400111 on WorkBuddy AI), fresh every five minutes. A client that runs
-that SDK (the app's `native/turing-sdk`) can keep one there; with none, no
-header goes, as before 0.3.1. `X-Device-Id-List`, whose `qimei36` is
-Tencent's QIMEI device id, is not sent at all: the QIMEI SDK's key is in the
-app's remote product config, not in the installer, so a fresh one cannot be
-minted here; the app puts it on `/v2/auth/state` and in its reports. Not
-sent either: a `traceparent`, which the CLI adds only while its
+sends the one Tencent's native Turing SDK mints for it, fresh every five
+minutes. What that SDK is bound to is not in the installer either:
+`configure(channelId, productName, productVersion)` takes the channel from
+the remote product config (`config.turingSdk.channelId` of `/v3/config`,
+`WORKBUDDY_TURING_CHANNEL_ID` overriding it), the name and version from that
+config's `applicationName` and `productVersion`, and the SDK variant from
+`isOversea` — `domestic` on the China build, `overseas` on WorkBuddy AI,
+which the app's
+`native/turing-sdk/build/Release/turing-sdk-variant.json` records. Since
+5.13.1 the app also puts a device-risk snapshot on its prompts
+(`conversationDeviceRiskHeaders`, a 1s budget, `X-Device-Token-Error` set to
+a `TURING_LOOKUP_TIMEOUT`-style code when it misses).
+
+`X-Device-Id-List`, whose `qimei36` is Tencent's QIMEI device id, is not sent
+at all, and on 5.13.1 that is what the app does too: the key is
+`config.qimei36AppKey[platform]` of the same `/v3/config`, not a constant.
+The SDK does ship in the installer now (`@tencent/qimei-node`, with
+`main/qimei-helper.js` spawning it and reading the id off its stdout), but
+without a key the app skips minting ("appKey missing, skip") and sends no
+`X-Device-Id-List`. Asked on 2026-12-17, both tenants answered `/v3/config`
+200 with neither `config.qimei36AppKey` nor `config.turingSdk`, so the app
+minted neither signal that day and this plugin's silence was the app's.
+`scripts/device-probe.mjs` asks both tenants for those fields — exit 0 when a
+tenant serves one, 1 when none does, 2 when nothing answered — so a config
+that starts carrying them is visible without unpacking a build.
+
+Not sent either: a `traceparent`, which the CLI adds only while its
 server-side tracing is on.
 
 A WorkBuddy AI chat also carries, in its body, the `extra_vars` its own
