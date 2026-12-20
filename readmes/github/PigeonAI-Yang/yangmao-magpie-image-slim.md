@@ -8,6 +8,7 @@
 
 <p align="center">
   <a href="https://ymtuan.live/"><img src="https://img.shields.io/badge/羊毛团官网-ymtuan.live-FFD43B?style=flat-square" alt="羊毛团官网"></a>
+  <a href="https://github.com/PigeonAI-Yang/yangmao-magpie-image-slim/releases/latest"><img src="https://img.shields.io/github/v/release/PigeonAI-Yang/yangmao-magpie-image-slim?style=flat-square" alt="最新发布版本"></a>
   <a href="https://github.com/PigeonAI-Yang/yangmao-magpie-image-slim/stargazers"><img src="https://img.shields.io/github/stars/PigeonAI-Yang/yangmao-magpie-image-slim?style=flat-square" alt="GitHub stars"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-1D1C1A?style=flat-square" alt="MIT license"></a>
   <a href="README.en.md"><img src="https://img.shields.io/badge/README-English-1D1C1A?style=flat-square" alt="English README"></a>
@@ -28,6 +29,21 @@ Codex 的跨会话派单也算新一轮。派单内优先保留直接附上的�
 DeepSeek Harness 通过 Magpie 发出的 Chat Completions 和 Responses 图片请求也会瘦身。当前附件和最新一批工具图片优先保留原图，最近五轮的旧图尽量保留预览。默认使用独立的 8 MB 请求预算，可用 `dsh_budget_bytes` 调整。启用本地缓存后，可以按提示打开缓存原图。
 
 羊毛团曾用同一条长对话实际续聊，Magpie 转发前的请求从 **116.9 MB** 降到 **16.9 MB**，续聊中也按标记成功打开了原图。数值表示处理前后的 JSON 大小，属于单个实测案例。
+
+## 版本更新
+
+**v0.2.0 · 整合 Devin 图片缓存**
+
+- 原 `yangmao-magpie-devin-image-history` 并入本插件：一个插件同时提供 Codex / DeepSeek Harness 的图片瘦身和 Devin 接入（含历史图片缓存）。
+- 安装后按下方「Devin 图片缓存」把本插件设为 Devin 的提供方，并把旧插件的 `image-history.json` 配置复制到 `devin/image-history.json`。
+
+**[v0.1.4](https://github.com/PigeonAI-Yang/yangmao-magpie-image-slim/releases/tag/v0.1.4) · GPT 系列图片瘦身**
+
+- Codex 请求使用 `gpt-` 或 `chatgpt-` 系列模型时，带不带服务商前缀都能匹配；原有 `codex/*` 路由继续支持。
+- 原生 Codex 路由以 **30 MB** 为图片处理目标，为 Magpie 插件通信留出空间。仍优先保留当前原图，历史图可用预览或原图引用。
+- 实测：同一条生图对话的一笔请求从 **199.97 MB** 降到 **8.88 MB**，保留了 **4 张当前原图**，并成功继续处理。
+
+从旧版升级时，如果插件选项里仍保存 `"models": ["codex/*"]`，请按下方安装说明更新这条规则。
 
 ## 安装
 
@@ -78,11 +94,28 @@ magpie plugin add github:PigeonAI-Yang/yangmao-magpie-image-slim
 
 只填 `archive_path` 就能缓存和回读原图。同时填写 Codex 数据目录后，缓存缺图时，Codex 可以按标记里的操作从同一条对话的本机记录找回原图。恢复以 SHA-256 核对文件，适用于记录仍嵌有原图数据的情况。超过 1 GiB 时，缓存从最早存入的副本开始清理，目标是降到 512 MiB。原图缓存和记录读取在本机进行，带预览的请求仍由你在 Magpie 选用的服务商处理。
 
+## Devin 图片缓存
+
+本插件也提供 Devin 接入（账号登录、模型列表、用量和聊天转发），并在转发前把长对话里的旧图片存到本机缓存：当前批次和最新两张图继续随请求发送。缓存满时，先清理七天以前、当前请求没有引用的旧缓存；空间仍不够时，能放进 Devin 请求的旧图继续发送，超过 10 MiB 转发上限且放不进缓存的旧图改用文字提示，当前图仍按原图发送。
+
+如果已经装了旧的 `yangmao-magpie-devin-image-history`，先把旧插件移除，再让本插件提供 Devin：
+
+```powershell
+magpie plugin rm yangmao-magpie-devin-image-history
+magpie plugin use github:PigeonAI-Yang/yangmao-magpie-image-slim devin
+```
+
+用本地路径安装时，`use` 后面填安装时显示的插件名；也可以在 Magpie 的插件设置里选择本插件提供 Devin。
+
+在已安装插件目录（如 `C:/Users/<用户名>/.config/magpie/plugins/node_modules/yangmao-magpie-image-slim`）的 `devin/image-history.json` 里把 `enabled` 改成 `true`，把 `cache_dir` 填成当前电脑上 Magpie 和聊天客户端都能访问的绝对路径，例如 `D:/MagpieCache/devin-image-history`。默认配置为 1 GiB。缓存路径会出现在发给模型的图片引用里；仅在聊天客户端与 Magpie 共用这台电脑、能读取同一缓存路径时启用。旧插件里已经填好的 `image-history.json` 可以直接复制到新插件的 `devin/image-history.json`。
+
 ## 维护与致谢
 
 本项目由 **羊毛团**维护。欢迎反馈适用环境、请求体积和复现步骤。提交问题时，请用截图或去除隐私的示例，避免附上完整对话记录。
 
 基于 Euan Guo 的 [magpie-middleware-image-slim](https://github.com/euanguo/magpie-middleware-image-slim)。原作者的版权声明和 [MIT 许可证](LICENSE)随项目保留。
+
+Devin 接入与图片缓存部分基于 [magpie-community 的 Devin 插件](https://github.com/magpie-community/plugins/tree/main/packages/devin)，保留原作者署名和 [MIT 许可证](devin/LICENSE)。
 
 [羊毛团官网 · ymtuan.live](https://ymtuan.live/) · [English README](README.en.md)
 
@@ -91,4 +124,4 @@ magpie plugin add github:PigeonAI-Yang/yangmao-magpie-image-slim
 [项目总览与源码入口](https://github.com/PigeonAI-Yang/yangmao-skill/blob/main/OPEN-SOURCE.md) · [羊毛团官网](https://ymtuan.live/)
 
 - 内容工具与 Skills：[免费 AI 额度 Skill](https://github.com/PigeonAI-Yang/yangmao-skill) · [X 长文写作 Skill](https://github.com/PigeonAI-Yang/x-article-creator) · [发布助手](https://github.com/PigeonAI-Yang/yangmao-publisher)
-- Magpie 插件：**Codex 图片瘦身** · [Devin 图片缓存](https://github.com/PigeonAI-Yang/yangmao-magpie-devin-image-history)
+- Magpie 插件：**图片瘦身（Codex / DeepSeek Harness / Devin）** · [Devin 图片缓存原仓库](https://github.com/PigeonAI-Yang/yangmao-magpie-devin-image-history)
