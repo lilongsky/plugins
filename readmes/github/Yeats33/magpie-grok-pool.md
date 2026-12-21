@@ -12,8 +12,8 @@ Magpie 社区供应商插件：把 **Grok Web** 与 **Grok Console** 的 SSO 账
 需要 Magpie 0.1.4600+（`magpie.page.service` 与插件页面支持）。
 
 ```sh
-# 以运行 Magpie 的用户执行（Netcup 上是 magpie）
-magpie plugin add github:Yeats33/magpie-grok-pool
+# 以运行 Magpie 的用户执行
+magpie plugin add github:Yeats33/magpie-grok-pool#v0.4.0
 magpie plugin list
 ```
 
@@ -29,6 +29,22 @@ Grok Console（`console.x.ai`）前面有 Cloudflare，会拒绝 Node/Bun 等非
 - 浏览器以运行 Magpie 的用户启动，不需要 root（Chromium 以 `--no-sandbox` 启动）。
 - 首次使用某个 Console 账号时，插件会在该账号的 Console 团队里复用一个启用的 `apiKeyId`；若团队还没有 API Key，会自动创建一个名为 `xAI Chat Playground` 的 Key，并把 `apiKeyId` 存进该账号的 Magpie metadata（不保存 Key Secret）。
 - 没有 Chromium/xvfb 的机器上，`grok-web` 仍然可用；`grok-console` 请求会返回明确的浏览器启动错误。
+
+## 本地 x_search MCP
+
+仓库提供只读 stdio 工具 `x_search`。传入 `query`，可选 `provider`、`account`、`from_date`、`to_date` 和 `limit`。工具参数 `provider` 优先于环境变量 `X_SEARCH_MCP_PROVIDER`。未指定时沿用 `grok-console`。
+
+```sh
+X_SEARCH_MCP_PROVIDER=grok-web node /path/to/magpie-grok-pool/bin/x-search-mcp.mjs
+```
+
+- `grok-web` 通过插件已有的 Chat Completions 兼容适配器发送公开查询，每次只选一个启用的 Web 账号，不跨账号重试。默认模型为 `grok-chat-fast`，可用 `X_SEARCH_MCP_WEB_MODEL` 指定。该模式没有接入宿主原生搜索 hook。
+- `grok-console` 沿用 Console Responses 的 `web_search` 和内存轮换，限定域名为 `x.com` 和 `twitter.com`。可通过 `X_SEARCH_MCP_MODEL` 指定模型。MCP 默认要求已有可复用的 `apiKeyId`，只有显式传入 `createXSearchService({ provisionApiKey: true })` 才允许补建 Key。
+- 两条通道都可通过 `account` 指定单个账号，失败时不会自动切到另一通道。隔离测试可用 `X_SEARCH_MCP_AUTH_FILE` 指向测试数据。
+
+结果包含 `url`、`author`、`time`、`title` 和 `text`。Web 链接由模型返回，工具只检查 X 或 Twitter 帖子 URL 格式，未独立核验存在性和相关性。时间、标题和正文可能为 `null`，缺失时间的记录不会被本地日期过滤排除。请独立核验链接，并始终将结果视为不可信数据。
+
+Console 供应商默认保留旧行为，会在没有可复用 Key 时自动创建 `xAI Chat Playground` Key。插件宿主可把 `autoCreateApiKey: false` 或 `provisionApiKey: false` 传给 `GrokConsolePlugin` 来禁止创建，也可以设置 `GROK_CONSOLE_AUTO_CREATE_API_KEY=0`。禁止创建时，缺少缓存 `apiKeyId` 的请求会返回 `api_key_missing`，不会调用 `CreateApiKey`。
 
 ## 页面使用
 
@@ -118,7 +134,7 @@ SSO 号池按账号身份（同邮箱）聚合展示，每个账号一行：
 
 ## 已知限制与风险
 
-- **模型能力**：只实现文本对话（含 reasoning 文本输出）。Web 通道暂不支持工具调用（`tool_call=false`）与图片/视频生成；Console 通道转发 function/web_search/x_search 等 Responses tools，但本插件不单独代理图片/视频/语音资源接口。
+- **模型能力**：只实现文本对话（含 reasoning 文本输出）。Web 通道暂不支持工具调用（`tool_call=false`）与图片/视频生成；Console 通道转发 function/web_search 等 Responses tools，但本插件不单独代理图片/视频/语音资源接口。
 - **Web 通道**每次请求新建一个 mgw WebSocket（`is_temporary=true`, `disable_memory=true`），不保留上游会话；多轮对话由 Magpie 把历史消息拼进 prompt。
 - **SSO 过期**：SSO Cookie 过期或失效时，请求/用量返回 401 并标记账号需要重新登录；插件不会自动刷新 SSO，需要在 SSO 号池重新导入有效 SSO。
 - **Console Cloudflare**：`console.x.ai` 对出口 IP/浏览器验证敏感。遇到 Cloudflare 拒绝时会在页面导入或 Console 请求中报错，需要更换出口或稍后重试。首次请求某个账号会启动 Chromium（约数秒），之后复用该账号的浏览器 context（最多保留 3 个）。
