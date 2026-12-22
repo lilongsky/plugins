@@ -90,8 +90,8 @@ magpie plugin add .\magpie-loomy-desktop
 
 登录后 `provider.models` 按顺序拉取：
 
-1. `GET https://loomyad.xunfei.cn/api/v1/models`（`token` + `Authorization: Bearer` 双头，OpenAI 风格）
-2. `GET https://loomyad.xunfei.cn/api/v1/desktop/models`（Bearer）
+1. `GET https://loomyad.xunfei.cn/api/v1/desktop/models`（`Accept: application/json` + Bearer；与桌面端一致）
+2. `GET https://loomyad.xunfei.cn/api/v1/models`（`token` + `Authorization: Bearer` 双头；兼容回退）
 3. 都失败：保留 magpie 已有列表（首次为内置 8 个兜底 chat 模型）
 
 2026-12-21 真实账号目录（12 个，仅供参考，实际以你的账号拉取为准）：
@@ -121,14 +121,26 @@ magpie plugin add .\magpie-loomy-desktop
 
 | 项 | 插件发送 |
 |---|---|
-| 认证 | `Authorization: Bearer <model-session>`（**不**额外发送 `token` 头；`/models` 目录请求仍带 `token` + Bearer） |
+| 认证 | `Authorization: Bearer <model-session>`（**不**额外发送 `token` 头；模型目录默认 `GET /desktop/models` 仅 Bearer，失败才回退 `/models` 带 `token` + Bearer） |
 | 客户端 | `X-Loomy-Client: loomy-desktop/2.0.2`（真实桌面端带标记值） |
 | Kernel | `X-Loomy-Kernel: pi/1.4.0` |
 | 请求 ID | `X-Loomy-Request-Id: <uuid>`（同一次逻辑请求的重试复用） |
 | 设备 | `X-Loomy-Device-ID`（优先 `model-session.deviceId` → `~/.loomy/device-id` → 按 userId 派生稳定 ID）；设备证据有效时附 `X-Loomy-Device-Token` / `X-Loomy-Risk-Authorized: true` |
 | 链路 | `ChatId`（同会话恒定，由 magpie 会话 ID 哈希成 UUID）、`TurnId`、`MsgId`、`traceparent: 00-…-01` |
 | 用途头 | `X-Loomy-Request-Purpose` 只用于图片/视频（chat 不带，抓包确认） |
-| 请求体 | chat body 白名单；流式默认 `stream_options: {include_usage: true}`、`store: false`；`model: auto` 时自动从消息补 `loomy_auto: {user_text, prev_user_text, attachments}` |
+| 请求体 | chat body 白名单；`max_tokens` 归一成 `max_completion_tokens`（桌面端字段）；流式默认 `stream_options: {include_usage: true}`、`store: false`；`model: auto` 时自动从消息补 `loomy_auto: {user_text, prev_user_text, attachments}` |
+
+**线上头（wire-level）对齐**——桌面端有两种网络栈，插件分别模拟（2026-12-22 用真实客户端 + 本地回显服务器实测）：
+
+| 请求类别 | 桌面端网络栈 | 插件显式发送的线上默认头 |
+|---|---|---|
+| 模型推理（chat / images / videos） | Electron 主进程 Node fetch(undici) | `User-Agent: node`、`Accept: */*`、`Accept-Language: *`、`Sec-Fetch-Mode: cors`、`Accept-Encoding: gzip, deflate` |
+| 工作区 / 登录 / 模型目录 / 设备证据 | Electron `session.fetch`(Chromium) | `User-Agent: Mozilla/5.0 (…) Loomy/2.0.2 Chrome/144.0.7559.236 Electron/40.8.2 Safari/537.36`、`Accept-Language: zh-CN`、`Accept-Encoding: gzip, deflate, br, zstd`、`Sec-Fetch-Site: none`、`Sec-Fetch-Mode: no-cors`、`Sec-Fetch-Dest: empty` |
+
+其他对齐点：
+- **模型目录**：先 `GET /api/v1/desktop/models`（`Accept: application/json` + Bearer，Chromium 头），失败才回退 `/models`。
+- **登录请求**：`/api/auth/desktop/requests` 优先带机器设备 ID（`desktop-machine-<sha256("loomy-device:" + MachineGuid)[:32]>`，与桌面端同算法；`LOOMY_MACHINE_ID_DISABLED=true` 可关）；服务端 400 `INVALID_REQUEST` 时依次回退：带 `deviceId` → 不带 → 不带 `deviceEvidence`。
+- **免 Bun 默认头暴露**：Bun 默认 `User-Agent: Bun/1.5.0` 与不同的 `Accept-Encoding`、缺少 `Accept-Language`/`Sec-Fetch-*`——现已全部显式覆盖。
 
 - **traceparent 的 native mark**：真实桌面端的 `traceparent` 末 8 位由 `loomy-native.node` 的 `mark(...)` 生成；该 native 只在 Loomy 自己的 Electron 进程内启用，独立 Node/Bun 下 `hasMark=false`、`mark()` 返回空。插件**不伪造 mark**，发送普通 traceparent（与其它社区实现一致）。
 - **设备证据 Token**：真实桌面端带 `X-Loomy-Device-Token: v2:…`；插件只在用户同意设备证据采集后附带，不伪造 `X-Loomy-Risk-Authorized`。
@@ -152,6 +164,7 @@ magpie plugin add .\magpie-loomy-desktop
 | `LOOMY_DESKTOP_AUTO_OPEN_VERIFY` | `1` | `0` 自动签到时不要自动打开 Geetest 验证页（改为提示手动签到） |
 | `LOOMY_DESKTOP_EVIDENCE_MANUAL` | `0` | `1` 不启动浏览器，只在日志打印设备证据页链接 |
 | `LOOMY_HOME` | `~/.loomy` | 读取官方客户端 `device-id` 的位置 |
+| `LOOMY_MACHINE_ID_DISABLED` | 未设置 | `true` 时登录请求不读取 / 不发送机器设备 ID（与桌面端同名开关） |
 | `LOOMY_DESKTOP_MAX_CONCURRENCY` | `64` | 限流器最大并发；平时不生效，只有 429 降速时才会低于它 |
 | `LOOMY_DESKTOP_MAX_RATE_RETRIES` | `8` | 单请求最多重试多少次 429/限流信封 |
 | `LOOMY_DESKTOP_MAX_OVERLOAD_RETRIES` | `3` | 单请求 5xx/408 过载重试次数 |
@@ -162,15 +175,19 @@ magpie plugin add .\magpie-loomy-desktop
 
 详见 [docs/VALIDATION.md](docs/VALIDATION.md)。
 
-- `bun test`：**54 pass / 0 fail**（协议、提示词清洗、积分/签到、设备证据、目录归一化、反代、限流/429/请求体上限、抓包对齐）。
-- 真实 Loomy 账号（2026-12-21）：登录态 `auth/me`、`model-session`、积分摘要（永久 11555 / 每日约 5000 起）、12 个真实模型目录、真实 chat（`spark-x2.6` 流式、`auto` 非流式）、签到状态 / 幂等签到、设备证据 API 均通过。
-- 真实桌面端发消息抓包：按抓到的 chat 请求修正了 `X-Loomy-Client`（marked）、`X-Loomy-Kernel`、`X-Loomy-Request-Id`、去掉 `token` 头与 chat 的 `X-Loomy-Request-Purpose`、请求体补 `stream_options` / `store` / `loomy_auto`，并重新真实复测通过。
+- `bun test`：**61 pass / 0 fail**（协议、提示词清洗、积分/签到、设备证据、目录归一化、反代、限流/429/请求体上限、抓包对齐、线上头/机器 ID/登录回退）。
+- 真实 Loomy 账号（2026-12-21/22）：登录态 `auth/me`、`model-session`、积分摘要、12 个真实模型目录（`/desktop/models` 仅 Bearer 成功）、真实 chat（`spark-x2.6` 流式、`auto` 非流式；新线上头 + `max_completion_tokens` 复测 200）、登录请求带机器设备 ID（`deviceIdUsed=true`）、签到状态 / 幂等签到、设备证据 API 均通过。
+- 真实桌面端抓包与线上头采集：按抓到的 chat 请求修正 `X-Loomy-Client`（marked）、`X-Loomy-Kernel`、`X-Loomy-Request-Id`、去掉 `token` 头与 chat 的 `X-Loomy-Request-Purpose`、请求体补 `stream_options` / `store` / `loomy_auto`；2026-12-22 又按实测补齐 Node/Chromium 两套线上默认头、Chromium UA、`Sec-Fetch-*`、`max_completion_tokens`、`/desktop/models` 优先与登录 machineDeviceId。
 - 限流：真实账号 6 并发 / 15 并发小请求均 200（未触顶，阈值未知）；mock 返回 2 次 429 + `Retry-After: 1` 时，经真实 magpie 宿主客户端得到 200（上游 3 次尝试，约 2.2 秒）。
 - 模型指纹检测（magpie-fingerprint 0.5.0，外部接口模式指向沙箱网关）：`deepseek-v4.1-flash-1214` 3 轮 5 语种数字挑战 → **Top-1 `deepseek-v4.1-flash-1214`，概率 97.24%**（`match` / `ok`，3 样本全部 accepted；第 2 名 `deepseek-v4-pro` 1.87%）。这是参考库封闭集合统计排序，不是确定性身份证明。
 
 ## 已知边界 / 未验证项
 
 - **traceparent 的 native mark** 插件无法生成（native 只在 Loomy Electron 进程内启用）；只发普通 traceparent，不伪造 mark。
+- **TLS / HTTP2 指纹（残余风险）**：真实桌面端模型请求走 Node/undici（OpenSSL），工作区走 Chromium；插件运行在 Bun（BoringSSL），TLS 指纹与两者都不同（实测 JA3：Node `d67b0948…`、Bun `1523504b…`，均 HTTP/1.1；真实客户端自身就用了两套不同栈）。纯 JS 插件内无法消除，只能做到请求头/请求体层对齐。
+- **头顺序 / 大小写**：桌面端 Node fetch 保留显式头顺序；Bun fetch 按名称排序。服务器通常不把顺序作为依据，但这是无法在 Bun fetch 层完全复刻的点。
+- **浏览器启动 / 设备证据页**：插件用本机 Chrome/Edge（独立 profile），与桌面端默认浏览器/Electron 窗口环境可能不同；设备证据 Token 需用户点一次同意（同意后的静默续期未真机验证）。
+- **登录的安装归因字段**（`installationAttribution.channel/visitedId`）未复刻；机器设备 ID 已对齐。
 - **设备证据** 需要用户在浏览器页点一次「我同意」；完整采集 / 静默续期尚未在真机完成（API 流程已验证到 `requests` / `result: waiting` / `cancel`，同意页文本已确认）。
 - **真实 429** 的阈值与形态未触发（≤15 并发未触顶）；自适应逻辑按已知信号实现，并由 mock 429 在宿主级验证。
 - **3 MiB 请求体边界** 未用真实账号打点（按社区四账号实测 + 主动 413 处理）。
@@ -185,7 +202,7 @@ magpie plugin add .\magpie-loomy-desktop
 ## 开发与测试
 
 ```powershell
-bun test        # 54 个测试（index.test.mjs + limiter.test.mjs），无需安装依赖
+bun test        # 61 个测试（index.test.mjs + limiter.test.mjs + headers.test.mjs），无需安装依赖
 ```
 
 目录：
@@ -194,8 +211,10 @@ bun test        # 54 个测试（index.test.mjs + limiter.test.mjs），无需�
 index.mjs                 插件入口（config / auth / provider / chat.headers）
 src/
   constants.mjs           端点、版本、清单
+  desktop-headers.mjs     Node/Chromium 线上默认头与 Loomy UA
   errors.mjs              错误响应与信封解析
   limiter.mjs             每账号自适应限流器
+  machine-id.mjs          机器设备 ID（MachineGuid → desktop-machine-…）
   workspace.mjs           工作区 API 客户端 + 桌面登录协议
   login.mjs               浏览器登录流程（自动捕捉 / 令牌粘贴；Cookie 粘贴在 index.mjs）
   browser.mjs             CDP 浏览器控制（Chrome/Edge）
@@ -210,7 +229,7 @@ src/
   store.mjs               数据目录、设备 ID、证据缓存
   util.mjs                工具函数
 scripts/live-probe.mjs    真机联调脚本（登录 + 目录 + 积分，可选签到/chat）
-index.test.mjs / limiter.test.mjs   测试
+index.test.mjs / limiter.test.mjs / headers.test.mjs   测试（40 + 14 + 7 个）
 docs/PROTOCOL.md          协议与实现说明
 docs/VALIDATION.md        验证记录与证据摘要
 ```
