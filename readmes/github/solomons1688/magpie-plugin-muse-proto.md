@@ -66,11 +66,13 @@ magpie plugin add github:solomons1688/magpie-plugin-muse-proto
 
 ## 登录 Muse
 
+> 如果你是在自己电脑上通过浏览器访问局域网/Docker/NAS 里的 Magpie，请**直接使用方式二：粘贴 Muse Cookie**。方式一打开的是 Magpie 服务器上的 `127.0.0.1` 登录页，远程访问时无法在你的电脑上打开。
+
 进入 **供应商 → Muse Proto → 登录**，有两种方式。
 
-### 方式一：浏览器自动抓 Cookie（Magpie 所在机器有桌面浏览器）
+### 方式一（仅本机桌面）：浏览器自动抓 Cookie
 
-选择 **Muse 账号登录（本机浏览器自动抓 Cookie）**。
+选择 **仅本机桌面：打开本机登录窗口（远程 Magpie 不可用）**。
 
 1. 插件会在 Magpie 所在机器打开一个独立的 Muse 登录窗口；
 2. 输入邮箱并接收验证码，正常登录 muse.ai；
@@ -79,7 +81,7 @@ magpie plugin add github:solomons1688/magpie-plugin-muse-proto
 
 这种模式适合 Windows/macOS 本机运行 Magpie，或带桌面浏览器的 Linux。
 
-### 方式二：粘贴 Muse Cookie（远程/无桌面 Magpie 推荐）
+### 方式二（远程/无桌面 Magpie 推荐）：粘贴 Muse Cookie
 
 如果你的 Magpie 跑在 NAS、Docker、Linux 服务器里，服务器通常没有可用浏览器。请选择 **粘贴 Muse Cookie（远程 Magpie 推荐）**。
 
@@ -97,7 +99,7 @@ magpie plugin add github:solomons1688/magpie-plugin-muse-proto
 
 只要包含 `hatch_sess` 即可被后端接受。**Cookie 等同于登录凭证，只应粘贴到你自己信任的本地 Magpie 中。**
 
-重复登录同一账号时，插件会根据 `hatch_sess` 识别并更新已有账号，不会不断创建重复账号。
+点击登录后插件会立即保存并返回，随后第一次发起对话时自动校验 Cookie、租用工作区并开始处理请求；这一步在首次可能需要几十秒，属于正常现象，不需要重复粘贴。重复登录同一账号时，插件会根据 `hatch_sess` 识别并更新已有账号，不会不断创建重复账号。
 
 ## 使用
 
