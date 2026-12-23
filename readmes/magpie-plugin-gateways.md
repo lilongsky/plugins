@@ -296,29 +296,38 @@ magpie plugin options magpie-plugin-gateways '{"userAgent":"claude"}'
 或 `host …key 末四位 [hash]`。每个账号只使用自己的 Base URL 与 key，loader 拒绝把凭据发往
 该账号站点以外的地址。
 
-### 多站点独立供应商（`sites` 选项）
+### 按地址区分供应商（`sites` 选项）
 
-默认所有账号聚合在 `newapi` / `sub2api` / `openai-gateway` 一个供应商下。若想让每个站点
-成为独立供应商（各自拥有模型目录、额度、路由组前缀 `<id>/<model>`），在插件选项里配置
-`sites` 数组（最多 8 个，对应上面的 slot 导出）：
+默认所有账号聚合在 `newapi` / `sub2api` / `openai-gateway` 一个供应商下（同一 provider 下
+多个账号分别用各自的地址和 key 读模型，模型清单可以不同）。若想让**不同地址的网关**像固定
+站点那样各占一行独立供应商（各自显示登录邮箱与模型数、独立模型目录、额度、路由组前缀
+`<id>/<model>`），在插件选项里配置 `sites` 数组（每类最多 8 个，对应上面的 slot 导出）：
 
 ```json
 {
   "sites": [
-    { "id": "relay-a", "name": "Relay A", "url": "https://api.a.example", "models": ["gpt-*"] },
-    { "id": "relay-b", "name": "Relay B", "url": "https://api.b.example", "exclude": ["*-embedding"] }
+    { "id": "relay-a", "kind": "newapi", "name": "Relay A", "url": "https://api.a.example", "models": ["gpt-*"] },
+    { "id": "relay-b", "kind": "sub2api", "name": "Relay B", "url": "https://api.b.example", "exclude": ["*-embedding"] },
+    { "id": "relay-o", "kind": "openai", "name": "Relay O", "url": "https://api.o.example" }
   ]
 }
 ```
 
 - `id`：provider id（小写字母/数字/`-`/`_`，≤40）；不写时用地址的 host 派生
+- `kind`：`newapi`（默认）/ `sub2api` / `openai`，决定由哪类 provider 接管
 - `name`：显示名称；不写用 `id`
 - `url`：站点根地址（可带 `/v1`，会自动去掉）；不写时每次登录询问
 - `models` / `exclude`：可选模型过滤，支持精确 id、尾部 `*` 前缀和 `/正则/`
 - 配置了固定 `url` 的站点，登录时不再询问地址，直接填 API key（NewAPI 另有可选的访问令牌/用户 ID）
 
-`NewapiSite1`…`NewapiSite8` 等 slot 与 `NewapiPlugin` 使用同一份 `sites` 配置，按顺序取
-第 1…8 个站点；未配置对应站点时回退到第一个站点或通用供应商，不会出现空供应商。
+**不同地址分开，同一地址不分开**：每个不同 `url` 各占一行 provider；同一个 `url` 的多个
+账号不再新增行，而是登录到同一个 provider 下（重复条目会被忽略并在 stderr 提示）。需要同站
+多账号时，在该 provider 下再次登录、填另一把 API key 即可，各自读取自己的模型清单。
+
+也可以按类型分开放：`newapiSites` / `sub2apiSites` / `openaiSites`（同 `sites` 条目格式，
+不写 `kind`）。`NewapiSite1`…`NewapiSite8`、`Sub2apiSite1`…、`OpenAIGatewaySite1`… 等 slot
+与对应 `*Plugin` 使用同一份配置，按顺序取第 1…8 个该类站点；未配置对应站点时回退到第一个
+站点或通用供应商，不会出现空供应商。
 
 ### 用量与额度
 
