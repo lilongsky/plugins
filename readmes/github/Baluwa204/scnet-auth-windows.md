@@ -70,8 +70,8 @@ magpie plugin add github:Baluwa204/scnet-auth-windows
 登录方式里的 **使用推荐链接注册新账号（可选）** 是一个独立入口：
 
 - 只有主动选择它时，插件才会打开带推荐参数的 SCNet 官方注册页（推荐人 ID `11385253263`）。普通浏览器登录、手动配置都不会带推荐链接。
-- Windows 在独立临时窗口打开；macOS 在默认浏览器打开。注册完成并登录后，后续自动读取账号、套餐、Key 和额度与普通登录一致。
-- 新注册账号如果还没领取或开通 Token Plan，插件会继续等待（最长 10 分钟），直到套餐可用；超时会显示最近一次原因，不保存不完整的凭据。
+- Windows 在独立临时窗口打开；macOS 在默认浏览器打开。注册完成并登录后，如果账号有 Token Plan，后续自动读取账号、套餐、Key 和额度；如果没有 Token Plan，则自动改为连接「大模型API 新人量包」。
+- 新注册账号通常没有 Token Plan，而是获得「大模型API」新人礼包。插件会自动领取「大模型API」新人礼包（不领取 CPU / GPU 算力礼包），创建或复用一把名为「Magpie 量包」的通用 API Key，并显示 Tokens 额度。尚未实名或礼包未到账时会继续等待，最长 15 分钟；超时会提示完成实名认证 / 领取新人礼包，不保存不完整的凭据。注册后在活动页点击新人礼包的「立即领取」可按页面引导完成实名认证。
 - 已有账号不需要使用这个入口，直接用普通登录即可。
 - 这是发布者的邀请链接。注册是否获得奖励或额度以 SCNet 活动页面规则为准，插件本身不承诺任何奖励。
 
@@ -205,8 +205,8 @@ SCNet 规定 Token Plan 仅限本人在 AI 工具中交互式使用，不能用�
 - 在真实 Magpie 中执行 `magpie plugin login scnet-token-plan`，选择「浏览器登录超算互联网（Windows 独立登录窗口）」，在独立 Edge 窗口完成真实账号登录：Magpie 自动识别账号、套餐模型 `DeepSeek-V4.1-Flash-1214-Event`，额度查询正常返回剩余 Credits 与到期时间。
 - `magpie provider test scnet-token-plan` 经插件真实调用成功（chat 请求约 1.7 秒完成）。
 - 通过 **连接大模型API新人量包（自动创建通用 Key）** 完成真实登录：新人礼包 `giftId 222642` 已领取（`received: true`），读取到 `GLM-5.3-Flash` 与 `SCNet-Max` 的量包，剩余约 1.5 亿 Tokens；插件自动创建并保存了一枚名为「Magpie 量包」的通用 Key。`magpie provider test scnet-token-plan GLM-5.3-Flash SCNet-Max` 两个模型均调用成功（约 1.6 秒）。Token Plan 账号与该量包账号可同时存在。
-- 登录窗口关闭后临时资料目录自动删除（Bun 实测约 1 秒内完成）；`npm test` 在 Windows 上 70 项通过/1 项跳过（symlink 权限用例）。
-- 推荐链接 `https://www.scnet.cn/sso/register?...` 实测返回 HTTP 200 的 SCNet 官方 `Sign Up` 页面；未使用全新账号走完整推荐注册（该轮询路径由单元测试覆盖，真实注册奖励以 SCNet 活动页为准）。
+- 登录窗口关闭后临时资料目录自动删除（Bun 实测约 1 秒内完成）；`npm test` 在 Windows 上 72 项通过/1 项跳过（symlink 权限用例）。
+- 推荐链接 `https://www.scnet.cn/sso/register?...` 实测返回 HTTP 200 的 SCNet 官方 `Sign Up` 页面；从 Magpie 也能正常打开推荐注册窗口并取消清理。由于没有第二个可用手机号 / 实名信息，**新账号完整注册与实名流程未做真机端到端验证**；无 Token Plan 时自动连接「大模型API 新人量包」、等待实名 / 礼包到账、超时提示等分支由单元测试（模拟 SCNet 接口）覆盖。
 
 ## 开发
 
