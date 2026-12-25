@@ -76,12 +76,36 @@ Plugins → Discover → Unofficial, on GitHub 中。
   并根据模型列表启用图像输入、推理档位和工具调用能力；所有模型都使用
   OpenAI 兼容的 chat completions（`@ai-sdk/openai-compatible`）。
 - 用量卡片读取账号的 `/api/v1/adapter/user/account-context`，展示套餐、
-  剩余额度与已用额度。带 `quota.total/used` 的账号会保留 `Credits` 百分比
-  窗口，并在 `plan.next_refresh_date` / `next_due_date` 可解析时补上
-  `resetsAt`；刷新点正好是月初时，再按自然月补 `span` / `startsAt`。
+  剩余额度与已用额度。卡片账号名优先使用 `account-context` 的 `user` 昵称
+  （`nickname`、`nick_name`、`nickName`、`display_name`、`displayName`，
+  以及非 4 位尾号的 `name`），没有昵称时回退到手机号；完整手机号会掩码为
+  `138****8000`，真实邮箱（包括出现在 `name` 或昵称字段里的邮箱）一律不
+  作为账号名展示，两者都没有时保持为空并交由 Magpie 使用账号默认标签。
+  登录写入的 `cardName`、续期与用量读取保持同一规则。
+- 账号标识（`accountId`，Magpie 的账号键，也是用量卡片上昵称旁的账号名）
+  不使用邮箱：登录时优先使用掩码手机号，没有手机号时直接使用供应商 `uid`；
+  `phone_<uuid>@phone.local` 合成邮箱和真实邮箱都会被跳过，昵称只用于
+  `usage.user` / `cardName` 展示。`uid` 本身形似邮箱时才用
+  `qw-<sha256 前 12 位>` 兜底。昵称变化不会新建账号：插件实现 `auth.same`，
+  按 `uid` 判断两个登录是否为同一账号，并由 Magpie 沿用旧的 `accountId`。
+  旧版本保存的邮箱型 `accountId` 会在下次用量读取、续期或加载登录态时自动
+  迁移为上述非邮箱标识，不需要重新登录；极少数缺少手机号与 `uid` 的旧记录
+  会保留原值直到下一次成功登录。
+- 带 `quota.total/used` 的账号会保留 `Credits` 百分比窗口，并给出
+  `used`（已用百分比）、`amount`（已用）、`limit`（总量）、`unit: "credits"`；
+  `display` 同时表达总量、剩余与剩余百分比。`plan.next_refresh_date` /
+  `next_due_date` 可解析时补上 `resetsAt`；刷新点正好是月初时，再按自然月
+  补 `span` / `startsAt`。
+- 上游个人账号的 `quota.total` / `quota.used` 为 `null` 时只返回
+  `remaining`；此时卡片按余额窗口展示剩余与最早到期批次，不编造总量、
+  已用或百分比。钱包接口也只返回各池余额（`total_balance`）与
+  `active_wallets.wallets[].{balance, valid_to}`，没有总量或已用字段，
+  因此钱包窗口同样只诚实展示余额与有效期。
 - 个人账号还会查询 `/api/v1/adapter/user/wallets`，把 `daily_credits`、
   `monthly_credits`、`longterm_credits` 的余额分别展示为带时间窗口的
   `balance` 行。企业账号不查询钱包接口。
+- 用量返回只通过 `windows` 展示数据，不再设置顶层 `balance` 字段，
+  卡片底部不会多出一行重复的余额。
 - 钱包窗口的时间来自 `active_wallets.wallets[].valid_to`，不额外推测：
   - `daily`：窗口按 24 小时计（`span: 86400`），`resetsAt` 取该笔额度的
     `valid_to`，`startsAt` 为到期前 24 小时。
