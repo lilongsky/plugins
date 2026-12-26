@@ -34,7 +34,7 @@ magpie plugin add freecode-bridge
 1. 打开 **供应商 → Freecode Bridge → 使用 freecode 浏览器登录**。阅读 [服务条款](https://freecode.sh/terms)、[隐私政策](https://freecode.sh/privacy) 和 [赞助说明](https://freecode.sh/how-its-free)，在 [官方账户设置](https://freecode.sh/account/settings#privacy-heading) 中自行选择数据许可和广告分享。插件只记录你是否确认完成选择。设备验证单独授权，默认关闭。
 2. 在浏览器核对设备码，仅授权自己刚发起的登录。插件默认使用 `freecode-cli` 的设备授权标识，页面可能显示 Freecode CLI。
 3. 回到 Magpie，点击 **重新获取模型**，**勾选**要用的模型并保存。登录前模型列表为空。只有显式启用离线演示时才会出现 Demo Chat 和 Demo Coder。
-4. 点击 **测试模型**。保持赞助卡片可见，等面板显示“模型已响应”后即可开始对话。
+4. 点击 **测试模型**。保持赞助卡片可见，等面板显示“模型已响应”后即可开始对话。勾选了多个模型时，每次通常只能测到一个，其余的显示黄点和“排队中”，这不是故障。每次测试都要展示一张赞助卡片，下一张约 60 秒后才有。
 
 ### 在 Cherry Studio 中使用
 
@@ -51,7 +51,7 @@ magpie models
 magpie provider test freecode-bridge free
 ```
 
-已登录时可跳过第一行。最后一行的 `free` 请换成实际模型 ID。测试输出中的 `anthropic` 代表 Messages 协议，模型仍由 freecode 提供。CLI 可能启动独立插件进程，面板端口和计数与桌面端彼此独立。
+已登录时可跳过第一行。最后一行的 `free` 请换成实际模型 ID。命令行测试的限时较短，超时时请以桌面端的 **测试模型** 按钮为准。测试输出中的 `anthropic` 代表 Messages 协议，模型仍由 freecode 提供。CLI 可能启动独立插件进程，面板端口和计数与桌面端彼此独立。
 
 ## 使用须知
 
@@ -60,7 +60,7 @@ magpie provider test freecode-bridge free
 点击 Magpie 中的 **重新获取模型** 后，再刷新 Cherry Studio 的模型列表。上下文窗口包括输入和输出，最大输出只控制一次回复的生成预算。
 
 - 优先读取 freecode 账号目录。对明确标注为 DeepSeek 4.1 Flash 12-14 的模型，目录缺少参数时，插件参考 [DeepSeek 模型规格](https://api-docs.deepseek.com/zh-cn/quick_start/pricing/) 提供 1,000,000 tokens 的上下文估计，默认输出预算为 32,768 tokens。freecode 实际上限可能更低。不会只凭 `free` 这个 ID 套用参数。
-- 可以在 Magpie 的 Freecode Bridge 插件选项中设置 `maxOutputTokens`（正整数），同时指定默认值和本机上限。客户端指定更小的值时会保留该值。若账号目录给出了更低的上限，配置不会将它抬高。`contextWindow` 只在目录缺少上下文时提供参考值。两项设为 `0` 时使用自动设置。
+- 可以在 Magpie 的 Freecode Bridge 插件选项中设置 `maxOutputTokens`（正整数），同时指定默认值和本机上限。客户端指定更小的值时会保留该值，但低于 2048 时会补到 2048。freecode 的模型总会先思考，思考也计入输出，额度太小就写不出正文。若账号目录给出了更低的上限，配置不会将它抬高。`contextWindow` 只在目录缺少上下文时提供参考值。两项设为 `0` 时使用自动设置。
 - 若只想调整某一条对话，直接在客户端设置最大输出，避免改动其他对话。输出预算更大时，长回复可能花费更多时间和额度。空白回复达到上限时会提示原因，不会自动重发。已有正文或工具调用时保留原有内容和结束原因。
 
 ### 普通聊天与直接回答
@@ -73,7 +73,7 @@ freecode 会给每个请求加上编程助手的设定。在 Cherry Studio 这�
 
 ### 赞助窗口
 
-macOS 优先使用已安装的 Apple Command Line Tools 在临时目录中编译并打开独立浮窗。未安装工具或编译失败时改用默认浏览器。Windows 和图形桌面 Linux 也使用浏览器。自动打开浏览器的频率限制为每分钟一次。设置 `"autoOpenPanel":false` 可关闭自动打开。SSH 会话不会启动浏览器。
+macOS 优先使用已安装的 Apple Command Line Tools 在临时目录中编译并打开独立浮窗。未安装工具或编译失败时改用默认浏览器。Windows 和图形桌面 Linux 也使用浏览器。自动打开浏览器的频率限制为每分钟一次，最多等待页面 20 秒。打开新页面后，之前自动打开的旧标签页会自己关闭，手动打开的页面不受影响。设置 `"autoOpenPanel":false` 可关闭自动打开。SSH 会话不会启动浏览器。
 
 插件在本机使用系统提供的窗口位置、层级和遮挡信息核对可见面积，不截屏，不保存或上传其他窗口的信息。显示器休眠、窗口不在当前桌面或无法确认可见时暂停计时。恢复后需重新连续可见一秒，仍须等赞助服务确认展示。浏览器和内嵌侧栏无法核对其他窗口的遮挡情况，继续使用焦点检查。
 
