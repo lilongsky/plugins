@@ -30,6 +30,12 @@ magpie provider test freecode-bridge free
 
 最后一条命令适用于列表中有 `freecode-bridge/free` 的账号。请以刷新后显示的 ID 为准。比如 `DeepSeek 4.1 Flash 12-14` 是 freecode 当前提供的模型名称，`free` 是对应 ID，测试输出中的 `anthropic` 表示 Messages 协议。插件会把选中的 ID 发给 freecode，不会转发到其他供应商。CLI 测试可能启动单独的插件进程，面板端口及计数与桌面端彼此独立。
 
+## 多轮对话与排队
+
+- 宿主通过 `chat.headers` 提供会话标识时，同一会话的追问和工具结果沿用同一个 freecode 对话 ID。插件仅在内存中保存映射，最多 256 条，空闲 30 分钟后失效。未提供标识时，每次请求单独创建对话 ID。每次请求仍需独立的赞助展示确认。
+- 在同一插件进程和面板内，上一条回复结束或取消后，下一条才开始申请卡片。最多等待 8 条请求，每条最多排队 90 秒。排队时取消不会消耗展示。
+- 如果遇到 429，面板会根据服务端返回的有效等待时间倒计时。请等倒计时结束再试。等待期间插件会在本机拦下新对话，不会自动重发上一条消息。每日额度和活动额度分开显示，活动额度标明适用的模型。
+
 ## 如何排查 403
 
 - **未连接到面板或未在前台**。打开[本机面板](http://127.0.0.1:14337/)或 Magpie 侧栏，确认页面显示“面板已就绪”。自定义端口以错误提示里的地址为准。
@@ -77,3 +83,5 @@ bun test test/
 自动化测试只使用合成凭据和本机替身。不要把模拟展示发给线上广告服务。
 
 实现参考了 [dia-bridge](https://www.npmjs.com/package/dia-bridge) 的供应商结构、[Manarouter](https://github.com/RobertoTornel/Manarouter) 的授权和额度逻辑，以及 [SullensCR/freecode-bridge](https://github.com/SullensCR/freecode-bridge) 展示的 Messages 协议。后者未列出开源许可，本项目独立实现。插件宿主协议见 [Magpie 文档](https://usemagpie.ai/docs/plugins)。
+
+会话关联与活动额度展示参考了 [LuckerYan 的插件](https://github.com/LuckerYan/magpie-plugin-freecode)，请求排队和限流提示参考了 [ATRI 的插件](https://github.com/ATRI-1-I/magpie-freecode-auth)。本项目独立实现这些功能。
