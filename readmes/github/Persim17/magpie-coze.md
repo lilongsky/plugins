@@ -28,7 +28,7 @@
 magpie plugin add github:Persim17/magpie-coze
 ```
 
-默认安装主分支。要固定到 [v2.1.0](https://github.com/Persim17/magpie-coze/releases/tag/v2.1.0)，请改用 `magpie plugin add github:Persim17/magpie-coze#v2.1.0`。
+默认安装主分支。要固定到 [v2.1.1](https://github.com/Persim17/magpie-coze/releases/tag/v2.1.1)，请改用 `magpie plugin add github:Persim17/magpie-coze#v2.1.1`。
 
 ### 2. 登录并启用工具
 
@@ -66,7 +66,7 @@ magpie plugin add github:Persim17/magpie-coze
 | `credit_history` | 查询本机当前账号的生成记录 | 可按 `taskId` 或 `recordId` 筛选，默认最近 10 条 |
 | `video_create` | 提交文生视频或图生视频任务 | `model` 可填 `2.0`、`1.5-pro` 或 `check` 返回的 `media.video` 模型 ID。其余默认 4 秒、480p、16:9、无声。不会自动换模型 |
 | `video_status` | 查询进度和实际返回的模型，成功后尝试下载 MP4 | 必填 `taskId`。只查状态时设 `download: false` |
-| `image` | 根据提示词和可选参考图生成图片 | 可填 `check` 返回的 `media.image` 模型 ID；省略时沿用扣子 CLI 默认模型。`size` 支持 2K、4K，`images` 最多 4 张 |
+| `image` | 根据提示词和可选参考图生成图片 | 可填 `check` 返回的 `media.image` 模型 ID；省略时使用账号可用目录中的首个图片模型。`size` 支持 1.5K、2K，默认 2K；`images` 最多 4 张 |
 | `speech` | 将文字合成为 MP3 | `text` 为台词，`speaker` 为音色，`rate` 为语速调节值（−50 至 100，默认 0） |
 
 视频的 `firstFrame`、`lastFrame` 和图片的参考图都需要公开可访问的 HTTPS 地址。使用尾帧时必须同时提供首帧。
@@ -76,7 +76,7 @@ magpie plugin add github:Persim17/magpie-coze
 - 对话模型会合并编程项目和原生接口并去重，媒体模型只出现在 `check`，不会混入聊天模型列表。
 - 同一账号、项目和通道范围共享短时缓存；目录请求短暂失败时只重试一次，并在 15 分钟内沿用同一范围的最近快照。`401`、`403` 不会沿用旧目录。
 - 对话流等待响应头最长 60 秒，流式回复闲置最长 90 秒；空回复、断流、未授权或参数不完整的工具调用会被拒绝，不会把半截工具调用交给客户端。
-- 媒体生成请求使用账号的扣子计费项目，不复用编程项目。
+- 视频生成使用账号的扣子计费项目，图片生成使用当前账号的主会话；两者都不把编程项目当作计费上下文。
 - 目录读取可以安全重试；视频和图片生成任务不会自动重放，避免重复扣费。服务端明确拒绝的 `4xx` 记为 `rejected`、未提交；超时、断流或响应不明仍记为 `unknown`，应先用原任务号或 `credit_history` 核对。
 
 ## 计费与任务恢复
