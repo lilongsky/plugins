@@ -40,7 +40,7 @@ magpie plugin login desktop-auth
 
 ## 模型与额度
 
-模型列表由账号实时读取，只展示账号当前实际可用的模型；内置种子表仅用于登录前或实时列表获取失败时的兜底。模型名称、上下文上限和最大输出优先使用实时列表返回的限制字段；实时接口没有给出限制时，回退到内置的按模型种子值：
+模型列表由账号实时读取，只展示账号当前实际可用的模型；内置种子表仅用于登录前或实时列表获取失败时的兜底。0.7.5 起读取实时目录时会像官方桌面端一样携带 `x-freecode-ember-fallback-v1: 1`，因此可用的 `free`（DeepSeek 4.1 Flash）与 `muse-ember`（Muse Ember 1.1）都会显示；不带该头时服务端只返回 `free`。模型名称、上下文上限和最大输出优先使用实时列表返回的限制字段；实时接口没有给出限制时，回退到内置的按模型种子值：
 
 | 模型 ID | 上下文上限（种子值） | 最大输出（种子值） |
 |---|---|---|
@@ -50,7 +50,20 @@ magpie plugin login desktop-auth
 
 上下文上限是模型规格，不是保证每次可用满的输入额度。实际可用输入会扣除输出预留和工具调用占用，服务端实时限制与内置种子值冲突时以实时值为准。
 
-如果推理返回 `403 device_verification_required`（提示无法验证这台设备），插件会用同一设备身份调用 `get-session` 登记后重试一次；仍失败时请稍后重试，或先在官方桌面端用同一账号在该机器上完成一次设备校验。
+如果推理返回 `403 device_verification_required`（提示无法验证这台设备），说明当前令牌没有绑定这台设备。0.7.1 起插件的设备码申请、令牌轮询、刷新令牌与 `get-session` 都会携带机器身份，**纯浏览器登录即可登记新设备，无需安装或登录官方桌面端**（已用全新随机强设备身份实测：浏览器批准后推理直接返回 200；`us-03` 的 Docker 容器也已在不带设备身份包的情况下重登验证通过）。插件在遇到该错误时也会用同一设备身份调用 `get-session` 登记并重试一次。
+
+如果运行环境（如精简 Docker 容器）读不到 `/etc/machine-id` 等硬件标识，0.7.4 起插件会生成一个稳定的随机机器标识并持久化，保证机器身份里的 `os_machine` 始终存在；缺少该组件的旧身份文件会自动重建。
+
+升级到 0.7.4 及以上版本后，旧登录令牌是在登录请求尚未携带机器身份（或身份缺少 `os_machine`）时签发的，必须重新登录一次让新令牌绑定设备身份：
+
+```sh
+magpie plugin update github:lunemoe/magpie-desktop-auth
+magpie plugin logout desktop-auth
+magpie plugin login desktop-auth
+magpie provider test desktop-auth
+```
+
+如果重新登录后仍返回 `403 device_verification_required`，再使用下面的可选设备身份包兜底方案。
 
 查看额度与切换路由：
 
@@ -60,25 +73,27 @@ magpie provider set desktop-auth routing=usage
 magpie provider set desktop-auth routing=rotate
 ```
 
-## 复用桌面端已校验设备（如远程 Linux 主机）
+## 可选：复用桌面端设备身份（兼容旧账号或特殊情况）
 
-在已安装并登录官方桌面端的机器上导出设备身份：
+纯浏览器登录已可完成设备登记，通常不需要本节。仅在重登后仍被拒时，可在已登录官方桌面端的机器上导出设备身份作为兜底：
 
 ```sh
 npm run export-device -- --install
 ```
 
-脚本会自动切换到桌面端自带的 Electron 运行时计算设备指纹，生成 `desktop-device.json` 并安装到当前用户插件状态目录。把它复制到目标主机（不含登录令牌，仅设备指纹、安装号、平台标签和时区）：
+脚本会自动切换到桌面端自带的 Electron 运行时计算设备指纹，生成 `desktop-device.json` 并安装到当前用户插件状态目录。目标主机不需要安装或登录桌面端。把它复制到目标主机（不含登录令牌，仅设备指纹、安装号、平台标签和时区）：
 
 ```sh
 mkdir -p ~/.config/magpie-desktop-auth
 scp desktop-device.json us-03:~/.config/magpie-desktop-auth/desktop-device.json
 ```
 
-然后在目标主机更新插件并测试：
+然后在目标主机更新插件、重新登录并测试：
 
 ```sh
 magpie plugin update github:lunemoe/magpie-desktop-auth
+magpie plugin logout desktop-auth
+magpie plugin login desktop-auth
 magpie provider test desktop-auth
 ```
 
