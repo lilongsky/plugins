@@ -2,6 +2,65 @@
 
 GPTFree Account Pool combines an encrypted account dashboard with a native Magpie provider. Manage authorized account credentials, discover available Codex models, and send Responses requests directly from Magpie. Background maintenance is optional. **Source pool files are never modified.** Provider requests and enabled maintenance contact the account service; token refresh can rotate credentials.
 
+## 1.14.0 — bounded account-pool work and lower idle activity
+
+- Serialize pool writes and decrypt the encrypted vault once per internal transaction, instead of doing a read/decrypt followed by a second read/decrypt. External dashboard revisions still reject stale writes.
+- Coalesce simultaneous provider-usage records into one vault check and atomic statistics update. Preserve exact per-account success/failure counts; bound each batch to the vault's 1,000-account limit and keep later batches serialized.
+- Avoid exceptions, split arrays, and temporary filtered arrays on ordinary absent/opaque JWT expiration checks; inspect JWT payload only when a token contains one.
+- Scan routing candidates once without allocating eligible/matching/candidate arrays or sorting; preserve model filtering, fair oldest-use selection, active-call checks, and cooldowns.
+- Stop optional 30-second dashboard polling while its document is hidden; resume a single timer when visible, keep existing heartbeat suspension, and do not change image/video/GPU rendering or increase concurrency.
+- Differential five-sample Node 22 hot-path benchmark (1,000 usage records; 1,000-account snapshot; single-process CPU and peak RSS) showed 206.65× on empty-token expiration, 533.72× for burst usage recording, and 6.06× on ten repeated 1,000-account snapshot builds. Burst peak RSS fell from 55.71 to 44.40 MiB; snapshot peak RSS fell from 77.31 to 67.25 MiB. JWT expiration improved 1.34×. Serial-usage wall time improved 1.32× while peak RSS increased from 48.55 to 50.98 MiB in this synthetic benchmark. These are measured microbenchmarks, **not** a 100× whole-app, GPU, background-server, or every-workload guarantee. Results vary by host.
+- UI stress measurements at 100, 500 and 1,000 accounts retain only 25 visible rows and 2,319 DOM nodes at each size; measured retained browser JS heaps were approximately 1.76, 1.97 and 2.20 MiB, respectively. This is a browser-specific measured workload, not a whole-process memory limit or GPU benchmark.
+- A hidden dashboard now suspends optional polling entirely. No new GPU work is introduced; actual GPU utilization has not been measured and is not claimed as unchanged or reduced.
+- Added concurrent usage, transaction lock, rotation, expiration, and background-timer regressions. Run `npm run bench:hotpaths -- --baseline <clean-1.13.2-checkout> --samples 5 --events 1000` for comparable CPU, peak RSS, and latency results. No compiler, polling worker, GPU task, or extra persistent cache is introduced.
+
+## 1.13.2 — stop misclassifying normal password pages as verification challenges
+
+- Fixed the login blocker behind password-only accounts: normal login pages can load background security scripts. Script URLs, script contents, styles, templates and comments no longer count as visible verification challenges.
+- Actual visible challenge pages, `Cf-Mitigated: challenge` responses and official security errors still stop login. No challenge solver or verification bypass is included.
+- A previously failing password-only account completed the real login flow, securely saved its web session and returned **25 remaining images**. No Codex OAuth authorization or image-generation request was needed.
+- Full real-vault acceptance now returns numeric quotas for **45/100 accounts** (previously 1/100): **44 of the previously failing 99** are fixed. Four more accounts have working sessions but no numeric image limit in the response; 51 still cannot complete login. This is not a claim that all 99 accounts are fixed.
+- Regression coverage exercises ordinary password/TOTP login with passive scripts and verifies that actual challenge responses stop before password submission. [Real-account acceptance results and limits](docs/upstream-bulk-quota.md#验证方法).
+
+## 1.13.1 — route existing-token queries through the upstream transport
+
+- **仅查已有会话** now uses the same `curl_cffi` transport and `conversation/init` protocol as bulk login for existing access tokens. Previously this button still used the older Node HTTP path. Session-cookie-only imports retain their existing session exchange.
+- This action never submits passwords, performs OAuth refresh, or replaces credentials. Python dependencies are prepared only when an eligible access token needs querying, not for password-only or session-cookie-only records.
+- Network queries remain bounded and concurrent; vault read/modify/write operations within each maintenance instance are queued to avoid self-contention during large batches. Cross-process revision checks and locks remain in place.
+- A local production-path batch check processed 100 stored accounts: one existing token returned **5 remaining images**, while 99 accounts without logged-in sessions were skipped. No passwords or refresh tokens were attempted and credentials were unchanged. This verified one real account, not all 100 accounts. The password-page false positive discovered later is fixed in 1.13.2.
+
+## 1.13.0 — explicit bulk web login and image quota
+
+- Password/2FA imports can request bulk login without Codex OAuth: open **查生图额度**, then explicitly click **批量登录并查额度**. It uses the platform web-login and `conversation/init` quota endpoints verified in all three requested upstream projects. Accounts accepted by official login no longer need individual session imports; official verification can still prevent login.
+- Python 3.10+ is required for token-based quota checks and explicit bulk login. The first eligible run prepares a private environment with pinned `curl_cffi`; no application installer is generated. Existing-token checks remain available as **仅查已有会话** and never attempt password login. Bulk password login never starts from scheduled maintenance.
+- Web tokens are encrypted and saved before quota requests, separately from Codex credentials. At most two accounts run concurrently; progress, cancellation, cooldowns, `Retry-After` and safe per-account failures are supported. Quota-only actions never delete accounts or reset Codex authorization.
+- Official verification, email codes and unsupported regions are reported honestly, not bypassed. Common region/proxy failures stop further bulk logins; unreported balances remain unknown rather than zero. A passing simulated protocol test is not proof of a real account balance.
+- [Pinned upstream evidence, runtime configuration and validation limits](docs/upstream-bulk-quota.md).
+
+## 1.12.4 — connect official web sessions without Codex OAuth
+
+- **Saved passwords and 2FA secrets are not logged-in sessions.** Such records cannot query an authenticated quota endpoint until the user completes official web login. A login in a separate browser is not automatically shared with this plugin.
+- Use **网页登录会话**, sign in to the intended account at `https://chatgpt.com/`, then open `https://chatgpt.com/api/auth/session` in the same browser. Paste the complete JSON into the local import dialog. Do not send it to chat, logs or issues. Empty, mismatched or invalid session records are rejected; expired sessions require a new official login. Multiple sessions can be imported as a JSON array or JSONL.
+- Official session JSON is mapped to separately encrypted web credentials, keyed by its user email. Updating web credentials preserves existing passwords, 2FA and Codex credentials. Web credentials permit quota checks only, not Codex provider access, and are never sent to the OAuth token endpoint. Quota checks still validate the token's account identity.
+- The quota panel now explains missing web-login credentials and links directly to the web-session import workflow. It does not attempt password automation, capture unrelated browser cookies or bypass official verification.
+
+## 1.12.3 — query quota without Codex OAuth
+
+- ChatGPT web image-quota queries do **not** require Codex OAuth authorization. The Codex authorization badge only describes provider access, not whether web quota can be queried.
+- When an existing authorized web session returns a matching user email, query its image quota directly without requiring the separate `/backend-api/me` endpoint. Sessions without a user email still use the identity check; mismatched accounts and expired sessions remain rejected.
+- Quota rows now describe the available web-session or access-token query path instead of claiming that missing Codex authorization prevents quota checks. A saved password or an unrelated browser login alone is not a usable web credential; import the account's valid authorized session or access token through credential import, never through chat or issues.
+- Completed quota tasks refresh the account list immediately, including while the maintenance dialog remains open.
+
+## 1.12.2 — image quota fixes
+
+- Click **查生图额度** to query once without enabling automatic maintenance. **仅查额度** never rotates OAuth refresh tokens, removes, quarantines, or resumes accounts. Queries honor cooldowns and `Retry-After`; repeated clicks share the active task.
+- Existing imported `sessionToken` credentials can obtain a temporary web access token through `https://chatgpt.com/api/auth/session`. The cookie is sent only to that endpoint, redirects are rejected, the account identity is checked before reading quota, and temporary credentials are not saved. This does not automatically grant Codex provider access.
+- Workspace context is included in quota requests. Safe integer numeric strings and ISO/Unix reset times are supported. Missing, malformed, conflicting, denied, or unavailable balances remain **unknown**, not zero. Permission and verification diagnostics are shown separately.
+- Manual quota checks use at most two in-flight account checks and avoid rereading the entire encrypted registry before every request. Progress includes known and unknown quota counts. Automatic maintenance remains sequential.
+- Run `npm run bench:quota` for a reproducible **simulated**, network-free serial-versus-manual comparison. It is not a live upstream throughput or memory guarantee.
+
+**Limit:** Codex device authorization does not guarantee access to ChatGPT's web image quota. With no valid authorized web session and no permission to the quota endpoint, this application cannot manufacture an image balance or bypass official verification. Complete required steps on the official website or supply a valid authorized session through the existing credential import. Do not paste credentials into chat or issues.
+
 ## Install in Magpie
 
 Open **Plugins > Discover** in Magpie, paste the repository URL below, and install the plugin:
@@ -126,7 +185,7 @@ While the dashboard is visible, it checks the local service after 60 seconds wit
 
 ### Background account maintenance
 
-Open **Automatic maintenance**, enable background maintenance and save. This is separate from the page heartbeat and optional local statistics refresh. It continues with the dashboard closed while Magpie or the standalone server remains running. It is off until explicitly enabled, persists across restarts, checks eligible accounts sequentially, and uses one worker per registry even during service updates.
+Open **Automatic maintenance**, enable background maintenance and save. This is separate from the page heartbeat and optional local statistics refresh. For a non-destructive one-shot image quota query, use **查生图额度** instead; automatic maintenance can remain disabled. Enabled maintenance continues with the dashboard closed while Magpie or the standalone server remains running. It is off until explicitly enabled, persists across restarts, checks eligible accounts sequentially, and uses one task per registry even during service updates.
 
 The dashboard separates imported data from authorization. Filter records by authorization required, unverified, verified, renewal due, or authorization issues. An authorization summary exposes field names, the earliest known expiry, and whether a refresh token is present, never the credential values. "Verified" means a successful identity check within the last 24 hours; it does not guarantee model permissions or available quota. A successful identity check with unavailable quota data is not counted as a failed account check. Refresh-token presence alone does not prove that renewal will succeed.
 
@@ -136,7 +195,7 @@ The maintenance panel shows scan progress, successful checks, pending authorizat
 
 With token renewal enabled, successful checks schedule the next check before the earliest expiry reported by the saved expiry date or token expiry claim, using a five-minute renewal window and a minimum one-minute interval. The worker scans for due work approximately every 30 seconds while the host runs. Expiry claims are scheduling hints, not signature verification. Network-error backoff and server retry delays still take precedence; this is not a guarantee of renewal while offline, rate-limited, suspended, or closed.
 
-- **Keepalive and renewal:** Periodically validate saved access tokens. An expiring or rejected access token can be renewed using an authorized OAuth refresh token. Rotated tokens are saved to the encrypted registry before subsequent requests, including when a later quota query fails. The public client ID must match the refresh token's issuing client. Password-only records, session cookies, revoked grants, or interactive verification still require manual authorization and an updated import; this is not a hidden password login flow. Records with password or 2FA data but no OAuth token are clearly marked as requiring official authorization and skipped by later maintenance sweeps until a token is supplied.
+- **Keepalive and renewal:** Periodically validate saved access tokens. An expiring or rejected access token can be renewed using an authorized OAuth refresh token. Rotated tokens are saved to the encrypted registry before subsequent requests, including when a later quota query fails. The public client ID must match the refresh token's issuing client. An existing valid web session can be used for quota checks only; it does not authorize the Codex provider. Password-only records, expired sessions, revoked grants, or interactive verification require official authorization or an updated authorized import; this is not a hidden password login flow. Records with password or 2FA data but no OAuth token or valid web session are marked as requiring official authorization and skipped by later maintenance sweeps until credentials are supplied.
 - **Quota checks:** Read the latest image quota when the authenticated service provides a recognized response, and display its check time. Missing or incompatible quota data is unknown, never zero. This does not replenish credits, reset limits, or send model requests. A newer external statistics record can supersede the maintenance result.
 - **Failure handling:** Network failures, timeouts, access blocks, rate limits and unrecognized responses do not count as invalid accounts. Checks use backoff and honor `Retry-After`, including manual checks. Identity mismatches are flagged instead of deleting either record. Manual pauses are respected.
 - **Quarantine:** By default, at least three consecutive explicit invalid-grant or account-deactivated responses over a 24-hour observation period are required before automatic local suspension. Counts reset after any other outcome. Automatically quarantined accounts are checked again and restored only after successful identity validation. A manual pause takes ownership and prevents automatic restoration or removal.
