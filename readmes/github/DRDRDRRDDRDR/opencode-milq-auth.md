@@ -34,17 +34,50 @@ In the app: 插件 → 添加插件 → paste `github:DRDRDRRDDRDR/opencode-milq
 
 ## Signing in
 
-One method: **Google 登录（粘贴回调地址）**.
+Two methods, same exchange, different way of getting the redirect back.
 
-1. magpie opens Google's consent page for the FreeMilk app's own OAuth client.
-2. After you pick an account, the browser jumps to
-   `com.googleusercontent.apps.311745113120-…:/oauth2callback?code=…`
-   and says it cannot open the page. That is expected: the redirect is the iOS app's URL scheme, and no desktop browser can follow it.
-3. Copy the whole address from the address bar and paste it back into magpie.
+### 1. Google 登录（浏览器自动回跳）— the default
 
-The plugin swaps the code for a Google ID token, posts that to `api.milq.ai/auth/google`, stores the Milq access + refresh tokens and reads the profile.
+Google's client for FreeMilk only redirects to its own URL scheme
+`com.googleusercontent.apps.311745113120-…:/oauth2callback`. A desktop browser
+has no program for that scheme, so before 0.2.0 it gave up and searched
+google.com for the address — the "it jumps to Google" bug. Loopback, the
+out-of-band code flow and a device code are all refused by Google for this
+client (verified: *the loopback flow has been blocked*, *the out-of-band (OOB)
+flow has been blocked*, `invalid_client: Invalid client type`), so the scheme
+is the only way back.
 
-There is no PKCE state file: the code verifier rides inside OAuth `state` on the consent URL, so a plugin host restart between steps cannot lose it.
+What this method does:
+
+- registers the scheme for the current user only,
+  `HKCU\Software\Classes\com.googleusercontent.apps.311745113120-…`, pointing
+  at `%TEMP%\opencode-milq-auth\capture-callback.ps1` (hidden PowerShell, one
+  line: keep the address that starts with this scheme, write it to
+  `callback.txt` beside the script);
+- after consent the browser hands the address to that handler and
+  `authorize()` polls the file — no copy, no paste;
+- only the callback carrying this attempt's `state` is accepted; a leftover
+  from an earlier attempt is ignored;
+- a handler some other program already registered is left alone, and the
+  method then fails fast with a message telling you to use method 2.
+
+The registry value is per-user and nothing else is touched. To undo:
+`reg delete "HKCU\Software\Classes\com.googleusercontent.apps.311745113120-qptt8h4kcsb3p2tbd8bpg3n9etvjf3km" /f`.
+
+### 2. Google 登录（粘贴回调地址）— fallback
+
+For non-Windows, or when the registry write is refused. After consent the
+browser lands on an error page; copy the `oauth2callback?code=…` address from
+the address bar (or from history), paste it into magpie. A bare code works too.
+
+### The exchange itself
+
+The plugin swaps the code for a Google ID token, posts that to
+`api.milq.ai/auth/google`, stores the Milq access + refresh tokens and reads
+the profile.
+
+There is no PKCE state file: the code verifier rides inside OAuth `state` on
+the consent URL, so a plugin host restart between steps cannot lose it.
 
 Sign in once per FreeMilk account. Each sign-in becomes one magpie account, and magpie's own failover rotates between them.
 
@@ -78,8 +111,17 @@ If Milq answers a login without a refresh token, the access token fills both slo
 | `MILQ_API_BASE` | `https://api.milq.ai` |
 | `MILQ_CHAT_BASE` | `https://ai.milq.ai` |
 | `MILQ_GOOGLE_TOKEN_URL` | `https://oauth2.googleapis.com/token` |
+| `MILQ_CALLBACK_DIR` | `%TEMP%\opencode-milq-auth` (the handler's script, the `callback.txt` it writes, and the registry command) |
+| `MILQ_SKIP_REGISTER` | unset; `1` makes the tests skip the registry write while still writing the handler script |
 
-They exist for tests and for a proxy or mirror in front of the vendor.
+They exist for tests, for a proxy or mirror in front of the vendor, and for pointing the callback folder elsewhere.
+
+## What was verified on a real machine (2027-01-02)
+
+- `Start-Process 'com.googleusercontent.apps.311745113120-…:/oauth2callback?code=HANDOFF_TEST&state=abc.def'` → Windows ran the registered handler and wrote the address verbatim to `callback.txt`.
+- `authorize()` with the real registry wrote `HKCU\Software\Classes\com.googleusercontent.apps.311745113120-…\shell\open\command` and the handler script.
+- A real browser's consent page opens with the full URL (Google answers 302 into sign-in, not `redirect_uri_mismatch`).
+- Not verified: a complete consent with a real Google account (no account was used).
 
 ## Tests
 
@@ -87,7 +129,7 @@ They exist for tests and for a proxy or mirror in front of the vendor.
 node --test test/
 ```
 
-They run against a stubbed `fetch`: callback parsing, the consent URL, JWT claim reading, catalog filtering, model entries, the balance window, the header set, the `x-milq-mode` path (set / missing model / catalog down), `provider.models` fallback, and token renewal.
+They run against a stubbed `fetch`: callback parsing, the consent URL, JWT claim reading, catalog filtering, model entries, the balance window, the header set, both sign-in methods (including the handler's file finishing the sign-in and a stale callback being ignored), the `x-milq-mode` path (set / missing model / catalog down), `provider.models` fallback, and token renewal.
 
 ## Compatibility
 

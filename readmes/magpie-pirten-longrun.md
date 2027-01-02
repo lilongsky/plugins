@@ -126,7 +126,7 @@ GPT 模型声明 `multiAgentVersion: "v1"`。当领队使用 Astra 或 Sol 时�
 
 LongRun 根据 Magpie 的子代理标记和请求体元数据识别来源。Codex 可发送 `x-openai-subagent: collab_spawn`、`thread_spawn` 或 `agent_job`，Claude Code 使用 `x-claude-code-agent-id`。请求体中的 `thread_source: "subagent"` 也能识别。Magpie 会删除客户端自填的 `x-magpie-subagent`，仅由宿主向插件补发。仅在请求头中写 `thread_source: "subagent"` 或只传线程 ID 时，宿主可能按主请求处理。
 
-发往 Pirten 的编码子代理改用 `subagentModel`（默认 `auto/deepseek-v4.1-flash`），可选外部的 `供应商/模型` 或纯外部分组。`subagentEffort` 只影响改派请求。显式选择其他外部模型时保留原模型和推理强度。T3 Code 的 `t3-thread` 根据同一网关键和会话最近的主模型判断，插件重启后需先有一次主请求。
+发往 Pirten 的编码子代理改用 `subagentModel`（默认 `auto/deepseek-v4.1-flash`），可选外部的 `供应商/模型` 或纯外部分组。`subagentEffort` 只影响改派请求。显式选择其他外部模型时保留原模型和推理强度。T3 Code 的 `t3-thread` 根据同一网关键和会话最近的主模型判断，插件重启后需先有一次主请求。T3 Code 的 `delegate_task` 会在子线程创建前由 LongRun 补写 `target.model`：省略、空值、`t3-thread` 或指向 Pirten 时使用 `subagentModel` 并写入 `subagentEffort`，显式选择其他外部模型或其他供应商时保留原参数。
 
 投递前，插件读取本机 Magpie 的供应商、回落及适用的子代理设置，按需查询本机模型目录和 `/v1/magpie/plan`。发现 Pirten 候选、目标不存在、分组计划不可用或达到 64 行截断上限时返回 400。Codex 强制跟随领队（`lead`）时，插件无法核实父线程，需将 Magpie 的子代理设置改为由客户端指定或固定外部模型。已投递的外部服务错误由 Magpie 返回原状态码。回落到 LongRun 的编码子代理会在本地返回 400。
 
@@ -369,6 +369,8 @@ npm run quality-repair -- --provider pirten --model gpt-6.3-astra --effort mediu
 npm run quality-repair -- --plugin-options-file /path/to/magpie/plugins.json --apply
 npm run quality-repair -- --session 01a2bbd6-1da6-7d73-b79a-e13b64a12ae5 --recorded-at 2026-12-28T09:13:55Z --apply
 ```
+
+敏感中止诊断：`npm run diagnose-sensitive -- --session <Codex 会话 ID 或 T3 线程 ID> --magpie-data <Magpie Data 目录>` 会读取本地 Codex rollout、`sessions.json` 与 Magpie `routing/*.jsonl`，定位触发节点（消息/工具调用/工具输出）、alias 节点和最近可回退的 `task_complete` 边界，并直接输出 `quality-repair --direct --rewind-at ...` 命令；`--json` 输出机器可读结果。
 
 - **仅支持 Codex / Claude**：`--client` 默认为 `codex,claude`，也可传 `codex` 或 `claude`；`all` / `resumable` 仅作为二者别名，其他客户端会直接报错。路径通过 `--codex-home` / `--claude-home` 覆盖，续跑只使用 `codex exec resume` 或 `claude -p --resume`。
 - **事前本地精准模式（推荐，零模糊匹配）**：`--scan-local` 不访问质量接口也不需要令牌，默认扫描 Codex / Claude 中使用过 Pirten 模型的 `user` 主会话（自动排除子代理、`isSidechain`、`guardian_review`、续写页与分叉会话）。脚本会按每轮生效模型逐段统计 `pirtenUsers` / `pirtenAssistants`——**即使会话中途切换到了其他模型（例如先用 Pirten 跑 1 轮用户 + 20 轮助手，后续切去 OpenKodo/DeepSeek 发第 2 轮）也能精准检出并标出 `switched=yes`**。本地解析使用工作线程池、`mtime` 预剪枝、模型预筛、大块推理/工具输出快速跳过与 `scan-cache.json` 增量缓存。按最近活跃时间列出风险会话（支持 `--since-hours <H>`、`--min-assistants <N>`、`--max-assistants <N>`、`--min-users <N>`、`--max-users <N>`），并在 `--apply` 时按来源自动调用 `codex exec resume` 或 `claude -p --resume` 补只读追问。
