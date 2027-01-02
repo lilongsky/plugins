@@ -6,7 +6,7 @@
 
 - **模型阵容**：14 个对话模型槽位，覆盖 DeepSeek（V3.2 / V4 Flash / V4.1 Flash / V4 Pro）、混元（HY4 / HY4 Flash / HY-Vision 2.0）、Qwen3 Vision 与 Grounder 等模型种族；另有 `marvis-image` 文生图。
 - **每日额度**：每账号每日 1000 万计费 token（缓存读取免费、输入输出五折，实际可用约 2000 万～5000 万+）。
-- **优化点**：走 `system="Hello"` 文本桥接入口（tools 折成文本协议、响应还原标准 `tool_calls`）；可选平滑流式输出与设备级请求闸门；纯 JS 524 uskey；无需本地 Marvis 客户端；自动生成机器凭证，4100404 自动申请新凭证并支持 24 小时旧凭证池复用；自动冷却；原生图片输入。
+- **优化点**：走官方 Observation(`read_file`) 模板文本桥接入口（tools 折成文本协议、响应还原标准 `tool_calls`）；可选平滑流式输出与设备级请求闸门；纯 JS 524 uskey；无需本地 Marvis 客户端；自动生成机器凭证，4100404 自动申请新凭证并支持 24 小时旧凭证池复用；自动冷却；原生图片输入。
 
 ## 在 magpie 里安装
 
@@ -70,14 +70,14 @@ magpie provider on marvis
 - `venus-vision-llm` — 显示名 `qwen3-vision`，视觉 + 工具
 - `marvis-image` — 文生图，在「生图模型」里使用，不走对话
 
-> 2027-01-02 起对话走 `system="Hello"` 文本桥接入口：上游 `/v1/chat/completions` 拒绝任何非空 `tools` 字段，`system` 只放行字面量 `"Hello"` 或完整官方模板；插件把原 system、工具目录/协议折进前置 user，历史 `tool_calls`/工具结果摊平成文本，响应侧再还原为标准 `tool_calls`。全部 14 个对话槽位保留，不再使用 Observation 压缩器模板/身份重构提示。
+> 2027-01-02 晚起对话走官方 Observation(`read_file`) 模板文本桥接入口：上游 `/v1/chat/completions` 拒绝任何非空 `tools` 字段，原来的 `system="Hello"` 也已对多个模型返回 `403 4100406`，当前 5 个官方 Observation 模板中仅 `read_file` 实测仍返回 200。插件固定 `system` 为该模板，把原 system、工具目录/协议折进 user，历史 `tool_calls`/工具结果摊平成文本，并在末尾追加下游 Agent 身份续写提示；响应侧再还原为标准 `tool_calls`。全部 14 个对话槽位保留。
 
 > [!IMPORTANT]
 > **模型对应关系与不可用时的处理**
 >
 > - 请求体里的 `model` 只是槽位名；实际落点看响应头 `Marvis-Actual-Model` / `Marvis-Routed-Model` 或流式首帧的 `model`。
 > - `main-auto` 没有固定模型，实际会在 DeepSeek / Hy / 其他服务端路由之间切换。
-> - 所有补全请求统一使用 `system="Hello"` 文本桥接（`tools` 已移除）；旧 `official_system_always` 开关已移除。
+> - 所有补全请求统一使用官方 Observation(`read_file`) 模板文本桥接（`tools` 已移除）；旧 `official_system_always` 开关已移除。
 
 ### 图片输入
 
@@ -130,8 +130,8 @@ magpie provider on marvis
   - `system` = 字面量 `"Hello"`；
   - 删除 `tools` / `tool_choice`；原 system、工具目录与调用协议折进首条 `user`；
   - 历史 assistant `tool_calls` 转成 `<tool_call>...</tool_call>` 文本，`tool` 结果转成 `<tool_result>...</tool_result>`；
-  - 响应侧把 `<tool_call>`（含属性式 `<tool_call name="Bash">`、无 name 按 schema 推断、未闭合块、DSML、`arguments` 套壳、引号内字面量、残留闭合标签等）还原成标准 OpenAI `tool_calls`（流式/非流式都支持）。
-- 与 zhuweiyou/magpie-marvis 0.21.x 的 `text-bridge` 方案一致；`tool_choice:none`（含 Anthropic `{type:"none"}`）时不注入协议、也不还原 calls。
+  - 响应解析由通用 `src/marvis/text-call-parser.mjs` 完成：JSON 容错修复使用现成的 `jsonrepair`（含多余闭合括号、截断、非法转义、字符串化参数修复）；标准闭合 Hermes `<tool_call>` 块交由 `@inhuman.tools/tool-call-normalize` 归一化（带属性标签、未闭合、引号内字面量等情况仍走本地适配层）；解析流水线与流式扣留/护栏参考 [inboost-dev/agent-tool-parser](https://github.com/inboost-dev/agent-tool-parser) 与 [yetone/magpie](https://github.com/yetone/magpie) 的 `internal/gateway/textcalls.go`（均 MIT）；其余 DSML 全角/半角竖线、GLM `<arg_key>/<arg_value>`、半个 Hermes `<parameter>`、属性式 `<tool_call name="Bash">`、Anthropic `<tool_use>`、`<invoke>`/命名空间 invoke、MiniMax wrapper、Qwen-Agent、ChatGLM、Mistral `[TOOL_CALLS]`、Llama `<|python_tag|>`、JSON 代码块、Python 调用语法与 ReAct 由本地薄适配层处理；含 schema 感知 `arguments` 套壳拆解、无 name 推断、引号字面量保护；只还原本轮 tools 白名单内的工具，损坏或未授权块保留为正文。流式正文先增量透出，工具调用在收尾还原。
+- `tool_choice:none`（含 Anthropic `{type:"none"}`）时不注入协议、也不还原 calls。
 - `max_tokens` 显式给得过小时保底 4096，给 reasoning 留空间；不再有 4100406 system 折叠/官方模板前置重试。
 - 403/4100406/4100404 错误体与日志会附带诊断信息（`model`、`resp`、`conv`、`qimei` 前 8 位、上游原始返回片段），便于上报 issue。
 - 可选**平滑流式输出**（插件选项 `stream_smooth`，默认关；`MARVIS_STREAM_SMOOTH=1` 也可开启）：正文/思考按积压自适应节拍吐出（稳态滞后约 0.8 秒、单拍最多 240 字/20ms），工具调用/role/finish_reason/usage/[DONE] 原样透传。
@@ -190,18 +190,19 @@ node src/marvis/qimei-fullfake.mjs --list-presets  # 查看 32 个机器凭证�
 ## 开发文档
 
 模型指纹检测方法见 [docs/research/modelprint-fingerprint-method.md](./docs/research/modelprint-fingerprint-method.md)；
-全部 31 个对话槽位的指纹采集与「已启用」对照见 [docs/research/marvis-slot-fingerprints.md](./docs/research/marvis-slot-fingerprints.md)。
+全部 31 个对话槽位的指纹采集与「已启用」对照见 [docs/research/marvis-slot-fingerprints.md](./docs/research/marvis-slot-fingerprints.md)；
+chat / 文本 → OpenAI 协议 开源项目调研见 [docs/research/chat-to-openai-tool-call-gateway-survey.md](./docs/research/chat-to-openai-tool-call-gateway-survey.md)。
 
 ## 参考源
 
 | 来源 | 用在哪 |
 |---|---|
 | [zhuweiyou/magpie-marvis](https://github.com/zhuweiyou/magpie-marvis)（MIT） | 模型表、文生图流程、插件选项与 README 结构参考 |
+| [inboost-dev/agent-tool-parser](https://github.com/inboost-dev/agent-tool-parser)（MIT） | 通用 text tool-call 解析流水线、JSON 修复、流式事件模型与方言覆盖 |
+| [yetone/magpie](https://github.com/yetone/magpie)（MIT） | 线上网关 `textcalls.go` 的流式扣留、整包救援、多方言标记与白名单护栏 |
+| [jsonrepair](https://github.com/josdejong/jsonrepair)（ISC） | 运行时依赖：LLM 畸形 JSON 修复（多余闭合括号、截断、非法转义等） |
+| [@inhuman.tools/tool-call-normalize](https://github.com/here-build/inhuman-harness)（MIT） | 运行时依赖：标准 Hermes/OpenAI 工具调用归一化与 JSON 参数修复 |
 | [unclecode/modelprint](https://github.com/unclecode/modelprint)（MIT） | 模型指纹探针集合（`scripts/modelprint/`） |
 | 其他第三方声明 | 见 [NOTICE.md](./NOTICE.md) |
 
 > 更新记录：[`CHANGELOG.md`](./CHANGELOG.md)
-
-## 许可
-
-MIT。详见 [LICENSE](./LICENSE)。
